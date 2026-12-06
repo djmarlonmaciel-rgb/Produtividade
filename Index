@@ -1,0 +1,2798 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GERMIBRAS Sementes — Controle de Produção e Manutenção de Máquinas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            gm: {
+              red: '#c01c28',
+              redDark: '#99131d',
+              redSoft: '#fdf2f2',
+              orange: '#ef6c00',
+              orangeBright: '#f57c00',
+              orangeSoft: '#fff7ed',
+              lime: '#8bc34a',
+              limeDark: '#689f38',
+              limeSoft: '#f7fee7',
+              slateInk: '#1e293b'
+            }
+          },
+          boxShadow: {
+            card: '0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.05)',
+            float: '0 12px 28px -8px rgba(15, 23, 42, 0.14)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f8;
+      color: #0f172a;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Estilos otimizados para impressão e salvar como PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11px;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only-header {
+        display: flex !important;
+      }
+
+      .print-main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .card-surface {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+      }
+
+      table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+      }
+
+      th, td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 5px 7px !important;
+        font-size: 10px !important;
+      }
+
+      tr {
+        break-inside: avoid;
+      }
+    }
+  </style>
+<style>#save-badge,#btn-reset-logo,header label:has(#logo-upload-input),header button[onclick*="exportAllCSV"],header button[onclick*="restoreSampleData"],header button[onclick*="clearAllData"]{display:none !important}@media (max-width:640px){select,input[type=date],input[type=month],input[type=number]{max-width:100% !important}#day-summary-machine,#day-summary-date{width:100% !important;font-size:12px !important;padding:4px 8px !important}}#day-summary-machine{max-width:100%;text-overflow:ellipsis}</style></head>
+<body class="min-h-screen flex flex-col bg-[#f4f6f8] text-slate-900 antialiased">
+
+  <!-- Notificações Toast (substitui alert/confirm nativos) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print" aria-live="polite"></div>
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-card no-print">
+    <!-- Faixa institucional -->
+    <div class="h-1.5 w-full bg-gradient-to-r from-gm-red via-gm-orangeBright to-gm-lime"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-0">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 pb-3.5">
+
+        <!-- Logotipo GERMIBRAS Sementes (SVG de alta fidelidade + logo customizada opcional) -->
+        <div class="flex items-center gap-3.5 min-w-0">
+          <!-- Marca SVG Padrão -->
+          <div id="logo-svg-box" class="flex items-center gap-3 shrink-0">
+            <svg width="56" height="60" viewBox="0 0 64 68" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logotipo GERMIBRAS Sementes">
+              <defs>
+                <radialGradient id="gmOrangeLeafGrad" cx="42%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#ff8f1f" />
+                  <stop offset="65%" stop-color="#ef6c00" />
+                  <stop offset="100%" stop-color="#d85a00" />
+                </radialGradient>
+              </defs>
+              <!-- Cantos vermelhos superior esquerdo e inferior direito -->
+              <path d="M3 3H18.5C11.5 7.2 6.8 12.6 3 20.5V3Z" fill="#c01c28" />
+              <path d="M60 44V59.5H44.5C51.5 55.3 56.2 49.9 60 42V44Z" fill="#c01c28" />
+              <!-- Corpo da folha/broto laranja -->
+              <path d="M22.5 5H59V41.5C59 51.9949 50.4949 60.5 40 60.5H7V20.5C7 11.9396 13.9396 5 22.5 5Z" fill="url(#gmOrangeLeafGrad)" />
+              <!-- Faixas curvas brancas internas -->
+              <path d="M23.5 5.5C13.2 11.8 8.3 20.5 7.5 32.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M58.5 32C54.6 45 45.2 54.6 32 60" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+              <!-- Tufo de folhas/gramínea verde-limão -->
+              <path d="M27.5 60L31.5 7.5L36 60H27.5Z" fill="#8bc34a" />
+              <path d="M20.5 60L23.2 23.5L28.8 60H20.5Z" fill="#7cb342" />
+              <path d="M35.2 60L44.5 22.5L40.5 60H35.2Z" fill="#7cb342" />
+              <path d="M13.5 60L16.8 36.5L21.5 60H13.5Z" fill="#9ccc65" />
+              <path d="M40.8 60L48.2 37.5L46.2 60H40.8Z" fill="#9ccc65" />
+            </svg>
+
+            <div class="leading-none">
+              <div class="flex items-baseline gap-1 flex-wrap">
+                <span class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-gm-red">GERMIBRAS</span>
+                <span class="text-sm sm:text-base font-bold text-gm-orange">sementes<sup class="text-[10px] font-bold text-gm-red ml-0.5">&reg;</sup></span>
+              </div>
+              <p class="text-[11px] sm:text-xs font-medium text-slate-600 mt-1">Semeando qualidade, colhendo resultados.</p>
+            </div>
+          </div>
+
+          <!-- Logotipo Personalizado Carregado pelo Usuário -->
+          <div id="logo-custom-box" class="hidden items-center gap-3 shrink-0">
+            <img id="custom-logo-img" src="" alt="Logo GERMIBRAS personalizada" class="h-14 w-auto max-w-[175px] object-contain rounded-lg border border-slate-200 bg-white p-1" />
+            <div class="leading-tight">
+              <div class="flex items-baseline gap-1">
+                <span class="text-lg font-extrabold tracking-tight text-gm-red">GERMIBRAS</span>
+                <span class="text-xs font-bold text-gm-orange">sementes&reg;</span>
+              </div>
+              <p class="text-[11px] text-slate-500">Semeando qualidade, colhendo resultados.</p>
+            </div>
+          </div>
+
+          <div class="hidden xl:block h-9 w-px bg-slate-200 mx-1"></div>
+
+          <div class="hidden xl:block">
+            <h1 class="text-sm font-bold text-slate-900">PCP &amp; Manutenção de Máquinas</h1>
+            <p class="text-xs text-slate-500">Beneficiamento de sementes • Metas, produtividade e paradas</p>
+          </div>
+        </div>
+
+        <!-- Controles do Cabeçalho -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="save-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gm-limeSoft text-slate-800 border border-lime-200">
+            <span class="w-2 h-2 rounded-full bg-gm-limeDark"></span>
+            Salvo em localStorage
+          </span>
+
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gm-orangeSoft hover:bg-orange-100 text-gm-orange border border-orange-200 cursor-pointer transition">
+            <span>Carregar / Trocar Logo</span>
+            <input type="file" id="logo-upload-input" accept="image/*" class="hidden" />
+          </label>
+
+          <button type="button" id="btn-reset-logo" onclick="resetCustomLogo()" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+            <span>Logo Padrão</span>
+          </button>
+
+          <button type="button" onclick="exportAllCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition">
+            <span>Exportar CSV</span>
+          </button>
+
+          <button type="button" onclick="restoreSampleData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition">
+            <span>Dados Exemplo</span>
+          </button>
+
+          <button type="button" onclick="clearAllData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gm-redSoft hover:bg-red-100 text-gm-red border border-red-200 transition">
+            <span>Limpar Tudo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Abas Principais -->
+      <nav aria-label="Navegação por abas" class="flex items-center gap-1 border-t border-slate-100 overflow-x-auto">
+        <button type="button" id="tab-btn-produtividade" onclick="switchTab('produtividade')" class="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-gm-red text-gm-red whitespace-nowrap transition">
+          <span>Produtividade &amp; Metas</span>
+          <span id="badge-prod-count" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-gm-redSoft text-gm-red tabular-nums">0</span>
+        </button>
+
+        <button type="button" id="tab-btn-cadastro" onclick="switchTab('cadastro')" class="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition"><span>Máquinas &amp; Metas</span></button>
+
+        <button type="button" id="tab-btn-cultivares" onclick="switchTab('cultivares')" class="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition"><span>Cultivares</span></button>
+
+        <button type="button" id="tab-btn-manutencao" onclick="switchTab('manutencao')" class="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition">
+          <span>Manutenção</span>
+          <span id="badge-maint-count" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-gm-orangeSoft text-gm-orange tabular-nums">0</span>
+        </button>
+
+        <button type="button" id="tab-btn-relatorios" onclick="switchTab('relatorios')" class="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition">
+          <span>Relatórios por Máquina</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Cabeçalho Exclusivo para Impressão / PDF -->
+  <div class="print-only-header hidden items-center justify-between border-b-2 border-red-700 pb-3 mb-4">
+    <div class="flex items-center gap-3">
+      <svg width="42" height="46" viewBox="0 0 64 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 3H18.5C11.5 7.2 6.8 12.6 3 20.5V3Z" fill="#c01c28" />
+        <path d="M60 44V59.5H44.5C51.5 55.3 56.2 49.9 60 42V44Z" fill="#c01c28" />
+        <path d="M22.5 5H59V41.5C59 51.9949 50.4949 60.5 40 60.5H7V20.5C7 11.9396 13.9396 5 22.5 5Z" fill="#ef6c00" />
+        <path d="M27.5 60L31.5 7.5L36 60H27.5Z" fill="#8bc34a" />
+        <path d="M20.5 60L23.2 23.5L28.8 60H20.5Z" fill="#7cb342" />
+        <path d="M35.2 60L44.5 22.5L40.5 60H35.2Z" fill="#7cb342" />
+      </svg>
+      <div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-lg font-extrabold text-red-700">GERMIBRAS</span>
+          <span class="text-xs font-bold text-orange-600">sementes&reg;</span>
+        </div>
+        <p class="text-[10px] text-slate-600">Semeando qualidade, colhendo resultados.</p>
+      </div>
+    </div>
+    <div class="text-right text-[10px] text-slate-600 tabular-nums">
+      <p>Emitido em: <strong id="print-date-time"></strong></p>
+      <p id="print-scope-label">Relatório de Produção e Manutenção</p>
+    </div>
+  </div>
+
+  <!-- Corpo Principal -->
+  <main class="print-main flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- =====================================================================
+         ABA 1: PRODUTIVIDADE & METAS
+    ===================================================================== -->
+    <section id="panel-produtividade" class="space-y-6 no-print">
+
+      <!-- Resumo Visual do Dia (Produção do Dia, Meta Diária, % Atingida e Barra de Progresso) -->
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90 border-l-4 border-l-gm-red">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-gm-red">Resumo Visual do Dia</span>
+              <span id="day-summary-date-label" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 tabular-nums"></span>
+            </div>
+            <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1 pt-1 tabular-nums">
+              <div>
+                <span class="text-xs text-slate-500">Produção do Dia: </span>
+                <strong id="day-sum-produced" class="text-2xl font-extrabold text-slate-900">0</strong>
+              </div>
+              <div>
+                <span class="text-xs text-slate-500">Meta Diária: </span>
+                <strong id="day-sum-goal" class="text-lg font-bold text-slate-700">0</strong>
+              </div>
+              <div>
+                <span class="text-xs text-slate-500">% Atingida: </span>
+                <strong id="day-sum-pct" class="text-xl font-extrabold text-gm-orange">0,0%</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="day-summary-date" class="text-xs font-semibold text-slate-600">Data do Dia:</label>
+            <input type="date" id="day-summary-date" onchange="onDaySummaryDateChange()" class="tabular-nums px-3 py-1.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            <select id="day-summary-machine" onchange="syncMachFilter(this)" class="px-3 py-1.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todas as máquinas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-4 space-y-1.5">
+          <div class="flex justify-between text-xs font-semibold text-slate-600 tabular-nums">
+            <span id="day-progress-status">Aguardando lançamentos do dia</span>
+            <span id="day-progress-pct-label">0,0%</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="day-progress-bar" class="h-full bg-gradient-to-r from-gm-orange to-gm-limeDark rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="day-by-machine" class="no-print"></div>
+
+      <!-- Formulário de Registro de Produtividade -->
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <h2 id="prod-form-title" class="text-base sm:text-lg font-bold text-slate-900">Registrar Produção de Sementes</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Selecione a máquina, cultivar, tratamento (Revestida / Grafitada, Grafitada ou Convencional), início, término e quantidade produzida.</p>
+          </div>
+          <button type="button" id="btn-cancel-prod" onclick="cancelProdEdit()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Cancelar Edição
+          </button>
+        </div>
+
+        <form id="production-form" onsubmit="handleSaveProduction(event)" class="space-y-4">
+          <input type="hidden" id="prod-edit-id" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="prod-machine" class="block text-xs font-semibold text-slate-700 mb-1">Máquina *</label>
+              <select id="prod-machine" required onchange="onProdMachineChange()" class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              </select>
+            </div>
+
+            <div>
+              <label for="prod-cultivar" class="block text-xs font-semibold text-slate-700 mb-1">Cultivar da Semente *</label>
+              <select id="prod-cultivar" required class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange"><option value="">Cadastre cultivares na aba Cultivares</option></select>
+            </div>
+
+            <div>
+              <label for="prod-lot" class="block text-xs font-semibold text-slate-700 mb-1">Nº do Lote *</label>
+              <input type="text" id="prod-lot" required placeholder="Ex.: L-2026-001" class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+
+            <div>
+              <label for="prod-treatment" class="block text-xs font-semibold text-slate-700 mb-1">Tratamento / Tipo da Semente *</label>
+              <select id="prod-treatment" required class="w-full px-3.5 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+                <option value="Revestida / Grafitada">Revestida / Grafitada</option>
+                <option value="Grafitada">Grafitada</option>
+                <option value="Convencional">Convencional</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="prod-qty" class="block text-xs font-semibold text-slate-700 mb-1">Quantidade Produzida *</label>
+              <div class="relative flex items-center">
+                <input type="number" id="prod-qty" required min="0.01" step="0.01" placeholder="Ex.: 2450" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3.5 py-2 pr-14 text-sm font-bold bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+                <span id="prod-qty-unit-badge" class="absolute right-3 text-xs font-bold text-slate-500">kg</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+            <div>
+              <label for="prod-start" class="block text-xs font-semibold text-slate-700 mb-1">Data e Horário de Início *</label>
+              <input type="datetime-local" id="prod-start" required onchange="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+
+            <div>
+              <label for="prod-end" class="block text-xs font-semibold text-slate-700 mb-1">Data e Horário de Término *</label>
+              <input type="datetime-local" id="prod-end" required onchange="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+
+            <div>
+              <label for="prod-lunch" class="block text-xs font-semibold text-slate-700 mb-1">Almoço (min) — padrão 90</label>
+              <input type="number" id="prod-lunch" min="0" step="5" value="90" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+              <p class="text-[10px] text-slate-500 mt-0.5">Descontado do tempo. Use 0 em hora extra sem pausa.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Duração Calculada</label>
+              <div id="prod-duration-box" class="tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg">
+                0h 00min
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Meta Diária / % Estimado</label>
+              <div id="prod-goal-preview-box" class="tabular-nums w-full px-3.5 py-2 text-sm font-bold text-gm-red bg-gm-redSoft border border-red-200 rounded-lg truncate">
+                Meta: 0 • 0,0%
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div>
+              <label for="prod-status" class="block text-xs font-semibold text-slate-700 mb-1">Situação da produção *</label>
+              <select id="prod-status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+                <option value="Em produção">Em produção</option>
+                <option value="Concluído">Concluído</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="text-xs font-bold text-slate-900">Controle de PMS e Umidade</div>
+                <div class="text-[11px] text-slate-500">Uma leitura a cada 1 hora. Data, horário e valores são editáveis.</div>
+              </div>
+              <button type="button" onclick="addControl()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gm-red hover:bg-gm-redDark text-white shrink-0">+ Leitura</button>
+            </div>
+            <div id="prod-controls-list" class="space-y-2"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <input type="text" id="prod-obs" placeholder="Observação opcional (ex.: lote, umidade, pó grafite, aderência do revestimento...)" class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            <button type="submit" id="btn-submit-prod" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-gm-red hover:bg-gm-redDark text-white text-sm font-bold shadow-2xs transition shrink-0">
+              Registrar Produção
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabela Filtrável de Lançamentos de Produtividade -->
+      <div class="card-surface bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Histórico de Lançamentos de Produtividade</h3>
+            <p class="text-xs text-slate-500">Filtre por máquina, tratamento da semente, cultivar ou data.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="prod-filter-search" oninput="renderDaySummaryAndTable()" placeholder="Buscar cultivar ou obs..." class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            <select id="prod-filter-treatment" onchange="renderDaySummaryAndTable()" class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todos os tratamentos</option>
+              <option value="Revestida / Grafitada">Revestida / Grafitada</option>
+              <option value="Grafitada">Grafitada</option>
+                <option value="Convencional">Convencional</option>
+            </select>
+            <select id="prod-filter-mach-table" onchange="syncMachFilter(this)" class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todas as máquinas</option>
+            </select>
+            <select id="prod-filter-status" onchange="renderDaySummaryAndTable()" class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todas as situações</option>
+              <option value="Em produção">Em produção</option>
+              <option value="Concluído">Concluído</option>
+            </select>
+            <select id="prod-filter-lot" onchange="renderDaySummaryAndTable()" class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todos os lotes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-4">Máquina</th>
+                <th class="py-3 px-4">Cultivar &amp; Tratamento</th>
+                <th class="py-3 px-4">Início &rarr; Término</th>
+                <th class="py-3 px-4 text-right">Duração</th>
+                <th class="py-3 px-4 text-right">Quantidade</th>
+                <th class="py-3 px-4 text-right">% Meta Dia</th>
+                <th class="py-3 px-4">Observação</th>
+                <th class="py-3 px-4 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="prod-history-tbody" class="divide-y divide-slate-200/80 text-sm"></tbody>
+          </table>
+        </div>
+
+        <div id="prod-empty-state" class="hidden py-10 px-4 text-center text-sm text-slate-500">
+          Nenhum lançamento de produtividade encontrado com os filtros atuais.
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         ABA 2: MANUTENÇÃO
+    ===================================================================== -->
+    <section id="panel-cadastro" class="hidden space-y-6 no-print">
+<div class="rounded-lg bg-gm-orangeSoft border border-orange-200 text-xs text-slate-700 p-3">A meta mensal usada nos relatórios é a <b>meta diária × dias úteis (segunda a sexta)</b> do período. Sábados e domingos não entram.</div>
+<!-- Cadastro de Máquina e Definição de Meta Diária e Meta Mensal -->
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Cadastro de Máquinas e Metas (Diária e Mensal)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Cadastre máquinas e defina meta diária, meta mensal e unidade de medida (kg ou sacas).</p>
+          </div>
+        </div>
+
+        <form id="machine-form" onsubmit="handleSaveMachine(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+          <div>
+            <label for="mach-code" class="block text-xs font-semibold text-slate-700 mb-1">Código *</label>
+            <input type="text" id="mach-code" required placeholder="Ex.: MQ-01" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="mach-name" class="block text-xs font-semibold text-slate-700 mb-1">Nome da Máquina *</label>
+            <input type="text" id="mach-name" required placeholder="Ex.: Revestidora / Grafitadora 01" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          </div>
+
+          <div>
+            <label for="mach-unit" class="block text-xs font-semibold text-slate-700 mb-1">Unidade *</label>
+            <select id="mach-unit" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="kg">kg</option>
+              <option value="sacas">sacas</option>
+              <option value="un">un</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="mach-daily-goal" class="block text-xs font-semibold text-slate-700 mb-1">Meta Diária *</label>
+            <input type="number" id="mach-daily-goal" required min="0.01" step="0.01" value="3000" oninput="syncSuggestedMonthlyGoal()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          </div>
+
+          <div>
+            <label for="mach-monthly-goal" class="block text-xs font-semibold text-slate-700 mb-1">Meta Mensal *</label>
+            <div class="flex gap-1.5">
+              <input type="number" id="mach-monthly-goal" required min="0.01" step="0.01" value="66000" data-edited="false" oninput="this.dataset.edited='true'" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+              <button type="submit" class="px-3.5 py-2 rounded-lg bg-gm-red hover:bg-gm-redDark text-white text-xs font-bold shrink-0 transition">
+                Salvar
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Lista de Máquinas com Edição Rápida de Meta -->
+        <div id="machines-list-grid" class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      
+</section>
+
+    <section id="panel-cultivares" class="hidden space-y-6 no-print">
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Cadastro de Cultivares de Sementes</h2>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">As cultivares cadastradas aparecem na lista ao registrar produção e nas metas por máquina.</p>
+        <form onsubmit="addCultivar(event)" class="flex gap-2">
+          <input type="text" id="cult-name" placeholder="Nome da cultivar (ex.: Mombaça)" class="flex-1 min-w-0 px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-gm-red hover:bg-gm-redDark text-white text-xs font-bold shrink-0">Cadastrar</button>
+        </form>
+        <div id="cult-list" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <section id="panel-manutencao" class="hidden space-y-6 no-print">
+
+      <!-- Indicadores de Tempo Total de Manutenção -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-orange">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tempo Total em Manutenção</span>
+          <p id="maint-kpi-total" class="text-2xl font-extrabold text-gm-orange mt-1.5 tabular-nums">0h 00min</p>
+          <p id="maint-kpi-count" class="text-xs text-slate-500 mt-1 tabular-nums">0 manutenção(ões) no filtro</p>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-red">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tempo Médio por Parada</span>
+          <p id="maint-kpi-avg" class="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">0h 00min</p>
+          <p class="text-xs text-slate-500 mt-1">Duração média das intervenções</p>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-limeDark">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Máquina com Maior Tempo</span>
+          <p id="maint-kpi-worst-machine" class="text-lg font-extrabold text-slate-900 mt-1.5 truncate">—</p>
+          <p id="maint-kpi-worst-time" class="text-xs text-slate-500 mt-1 tabular-nums">0h 00min acumulados</p>
+        </div>
+      </div>
+
+      <!-- Formulário de Registro de Manutenção -->
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <h2 id="maint-form-title" class="text-base sm:text-lg font-bold text-slate-900">Registrar Manutenção da Máquina</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Informe a máquina, o dia da manutenção, data e hora inicial e final, tipo, status e a observação detalhada.</p>
+          </div>
+          <button type="button" id="btn-cancel-maint" onclick="cancelMaintEdit()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Cancelar Edição
+          </button>
+        </div>
+
+        <form id="maintenance-form" onsubmit="handleSaveMaintenance(event)" class="space-y-4">
+          <input type="hidden" id="maint-edit-id" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="maint-machine" class="block text-xs font-semibold text-slate-700 mb-1">Máquina *</label>
+              <select id="maint-machine" required class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              </select>
+            </div>
+
+            <div>
+              <label for="maint-day" class="block text-xs font-semibold text-slate-700 mb-1">Dia da Manutenção *</label>
+              <input type="date" id="maint-day" required onchange="syncMaintDateTimesWithDay()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+
+            <div>
+              <label for="maint-start" class="block text-xs font-semibold text-slate-700 mb-1">Data e Hora Inicial *</label>
+              <input type="datetime-local" id="maint-start" required onchange="calculateMaintDuration()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+
+            <div>
+              <label for="maint-end" class="block text-xs font-semibold text-slate-700 mb-1">Data e Hora Final *</label>
+              <input type="datetime-local" id="maint-end" required onchange="calculateMaintDuration()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div>
+              <label for="maint-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Manutenção *</label>
+              <select id="maint-type" required class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+                <option value="Preventiva">Preventiva</option>
+                <option value="Corretiva">Corretiva</option>
+                <option value="Limpeza/Setup">Limpeza/Setup</option>
+                <option value="Elétrica/Mecânica">Elétrica/Mecânica</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="maint-status" class="block text-xs font-semibold text-slate-700 mb-1">Status *</label>
+              <select id="maint-status" required class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+                <option value="Concluída">Concluída</option>
+                <option value="Em andamento">Em andamento</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tempo Total Calculado</label>
+              <div id="maint-duration-box" class="tabular-nums w-full px-3.5 py-2 text-sm font-extrabold text-gm-orange bg-gm-orangeSoft border border-orange-200 rounded-lg">
+                0h 00min
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="maint-obs" class="block text-xs font-bold text-slate-800 mb-1">
+              Observação da Manutenção (Serviço realizado, peças trocadas, causa ou ocorrência) *
+            </label>
+            <textarea id="maint-obs" rows="3" required placeholder="Descreva os detalhes da manutenção, troca de correias/rolamentos, ajustes elétricos ou ocorrências..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange"></textarea>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" id="btn-submit-maint" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-gm-orange hover:bg-orange-700 text-white text-sm font-bold shadow-2xs transition">
+              Salvar Manutenção
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabela de Manutenções com Filtro por Máquina e Data -->
+      <div class="card-surface bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Histórico de Manutenções por Máquina e Data</h3>
+            <p class="text-xs text-slate-500">Visualize o dia, data/hora inicial e final, tempo calculado e observação.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="maint-filter-machine" onchange="renderMaintenanceTab()" class="px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todas as máquinas</option>
+            </select>
+            <input type="date" id="maint-filter-date" onchange="renderMaintenanceTab()" aria-label="Filtrar por dia da manutenção" class="tabular-nums px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+            <button type="button" onclick="clearMaintDateFilter()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              Todas as datas
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-4">Máquina</th>
+                <th class="py-3 px-4">Dia</th>
+                <th class="py-3 px-4">Início &rarr; Final</th>
+                <th class="py-3 px-4 text-right">Duração</th>
+                <th class="py-3 px-4">Tipo &amp; Status</th>
+                <th class="py-3 px-4">Observação</th>
+                <th class="py-3 px-4 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="maint-history-tbody" class="divide-y divide-slate-200/80 text-sm"></tbody>
+          </table>
+        </div>
+
+        <div id="maint-empty-state" class="hidden py-10 px-4 text-center text-sm text-slate-500">
+          Nenhum registro de manutenção encontrado com os filtros atuais.
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         ABA 3: RELATÓRIOS POR MÁQUINA
+    ===================================================================== -->
+    <section id="panel-relatorios" class="hidden space-y-6">
+
+      <!-- Controles do Relatório -->
+      <div class="card-surface bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Relatório de Produtividade Diária e Mensal por Máquina</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Acompanhe o valor produzido e o percentual (%) diário e mensal, cultivares, tratamentos e tempos de operação vs. manutenção.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportReportCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition">
+              <span>Exportar CSV</span>
+            </button>
+            <button type="button" onclick="triggerPrintReport()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-gm-red hover:bg-gm-redDark text-white shadow-2xs transition">
+              <span>Salvar PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="rep-machine" class="block text-xs font-semibold text-slate-700 mb-1">Máquina / Visão</label>
+            <select id="rep-machine" onchange="renderReportsTab()" class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <option value="ALL">Todas as máquinas (Visão Comparativa)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="rep-ref-date" class="block text-xs font-semibold text-slate-700 mb-1">Data de Referência (Diário)</label>
+            <input type="date" id="rep-ref-date" onchange="onReportDateChange()" class="tabular-nums w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          </div>
+
+          <div>
+            <label for="rep-ref-month" class="block text-xs font-semibold text-slate-700 mb-1">Mês / Ano de Referência (Mensal)</label>
+            <input type="month" id="rep-ref-month" onchange="renderReportsTab()" class="tabular-nums w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards de Destaque: Valor e % de Produtividade Diária e Mensal -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-red">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Produtividade Diária (Valor)</span>
+          <p id="rep-card-val-dia" class="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">0</p>
+          <p id="rep-card-meta-dia" class="text-xs text-slate-500 mt-1 tabular-nums">Meta do dia: 0</p>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-orange">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">% Produtividade Diária</span>
+          <p id="rep-card-pct-dia" class="text-2xl font-extrabold text-gm-red mt-1.5 tabular-nums">0,0%</p>
+          <p class="text-xs text-slate-500 mt-1">Produção do dia / Meta diária</p>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-gm-limeDark">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Produtividade Mensal (Valor)</span>
+          <p id="rep-card-val-mes" class="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">0</p>
+          <p id="rep-card-meta-mes" class="text-xs text-slate-500 mt-1 tabular-nums">Meta do mês: 0</p>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 border-t-4 border-t-slate-800">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">% Produtividade Mensal</span>
+          <p id="rep-card-pct-mes" class="text-2xl font-extrabold text-gm-orange mt-1.5 tabular-nums">0,0%</p>
+          <p id="rep-card-times-sub" class="text-xs text-slate-500 mt-1 tabular-nums">Op.: 0h 00min • Manut.: 0h 00min</p>
+        </div>
+      </div>
+
+      <!-- Tabela Consolidada por Máquina -->
+      <div class="card-surface bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80">
+          <h3 class="text-base font-bold text-slate-900">Consolidado por Máquina — Produtividade Diária e Mensal</h3>
+          <p class="text-xs text-slate-500">Valores produzidos, metas, percentuais (%) diário e mensal e tempo de operação vs. manutenção no mês.</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-4">Máquina</th>
+                <th class="py-3 px-4 text-right">Prod. Diária</th>
+                <th class="py-3 px-4 text-right">Meta Diária</th>
+                <th class="py-3 px-4 text-right">% Prod. Dia</th>
+                <th class="py-3 px-4 text-right">Prod. Mensal</th>
+                <th class="py-3 px-4 text-right">Meta Mensal</th>
+                <th class="py-3 px-4 text-right">% Prod. Mês</th>
+                <th class="py-3 px-4 text-right">Tempo Operação</th>
+                <th class="py-3 px-4 text-right">Tempo Manutenção</th>
+              </tr>
+            </thead>
+            <tbody id="rep-machines-tbody" class="divide-y divide-slate-200/80 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Detalhamento por Cultivar e Tipo de Semente + Gráfico SVG -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-surface bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80">
+            <h3 class="text-base font-bold text-slate-900">Detalhamento por Cultivar e Tratamento (Mês)</h3>
+            <p class="text-xs text-slate-500">Separado por cultivar e tipo de semente (Revestida / Grafitada, Grafitada e Convencional).</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <th class="py-2.5 px-4">Cultivar</th>
+                  <th class="py-2.5 px-4">Tratamento</th>
+                  <th class="py-2.5 px-4 text-right">Qtd. no Mês</th>
+                  <th class="py-2.5 px-4 text-right">Tempo</th>
+                </tr>
+              </thead>
+              <tbody id="rep-cultivar-tbody" class="divide-y divide-slate-200/80 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90 flex flex-col justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Gráfico de Produtividade (%) Diária vs. Mensal</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Comparativo visual de desempenho percentual por máquina.</p>
+          </div>
+          <div id="rep-svg-chart-container" class="mt-4 w-full"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="bg-white border-t border-slate-200 mt-auto no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>
+        <strong class="text-gm-red">GERMIBRAS sementes&reg;</strong> — Semeando qualidade, colhendo resultados.
+      </div>
+      <div>
+        Controle de Produção de Sementes &amp; Manutenção de Máquinas
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "germibras_pcp_manutencao_v1";
+      const LOGO_KEY = "germibras_logo_custom_v1";
+
+      let state = {
+        cultivars: [],
+        machines: [],
+        productions: [],
+        maintenances: []
+      };
+
+      function weekdaysInMonth(ms) {
+        const parts = String(ms).split("-").map(Number);
+        const y = parts[0], mo = parts[1];
+        const n = new Date(y, mo, 0).getDate();
+        let c = 0;
+        for (let d = 1; d <= n; d++) { const w = new Date(y, mo - 1, d).getDay(); if (w !== 0 && w !== 6) c++; }
+        return c;
+      }
+
+      function getTodayDate() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      function getCurrentMonth() {
+        return getTodayDate().slice(0, 7);
+      }
+
+      function getMonthFromDateStr(dateStr) {
+        if (dateStr && /^\d{4}-\d{2}/.test(dateStr)) {
+          return dateStr.slice(0, 7);
+        }
+        return getCurrentMonth();
+      }
+
+      function formatNum(val) {
+        const n = Number(val) || 0;
+        return n.toLocaleString("pt-BR", {
+          minimumFractionDigits: Number.isInteger(n) ? 0 : 0,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function formatPct(val) {
+        const n = Number(val) || 0;
+        return `${n.toFixed(1).replace(".", ",")}%`;
+      }
+
+      function formatMinutes(mins) {
+        const total = Math.max(0, Math.round(Number(mins) || 0));
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        return `${h}h ${String(m).padStart(2, "0")}min`;
+      }
+
+      function formatDateBr(dateStr) {
+        if (!dateStr) return "—";
+        const parts = dateStr.split("-");
+        if (parts.length !== 3) return dateStr;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatDateTimeBr(isoStr) {
+        if (!isoStr) return "—";
+        const dt = new Date(isoStr);
+        if (Number.isNaN(dt.getTime())) return isoStr;
+        return dt.toLocaleString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      function showToast(message, tone = "info") {
+        const box = document.getElementById("toast-container");
+        if (!box) return;
+        const item = document.createElement("div");
+        const styles = tone === "success"
+          ? "bg-slate-900 text-white border-l-4 border-gm-lime"
+          : tone === "error"
+            ? "bg-red-950 text-white border-l-4 border-gm-orangeBright"
+            : "bg-slate-800 text-white border-l-4 border-gm-orange";
+        item.className = `px-4 py-3 rounded-lg shadow-float text-xs sm:text-sm font-medium ${styles}`;
+        item.textContent = message;
+        box.appendChild(item);
+        setTimeout(() => {
+          item.style.opacity = "0";
+          setTimeout(() => item.remove(), 200);
+        }, 2800);
+      }
+
+      function calcDiffMinutes(startIso, endIso) {
+        if (!startIso || !endIso) return null;
+        const s = new Date(startIso).getTime();
+        const e = new Date(endIso).getTime();
+        if (Number.isNaN(s) || Number.isNaN(e)) return null;
+        if (e < s) return -1;
+        return Math.round((e - s) / 60000);
+      }
+
+      function buildSampleData() {
+        const today = getTodayDate();
+        const yesterdayObj = new Date(`${today}T12:00:00`);
+        yesterdayObj.setDate(yesterdayObj.getDate() - 1);
+        const yesterday = `${yesterdayObj.getFullYear()}-${String(yesterdayObj.getMonth() + 1).padStart(2, "0")}-${String(yesterdayObj.getDate()).padStart(2, "0")}`;
+
+        return {
+          machines: [
+            { id: "mach-1", code: "MQ-01", name: "Revestidora & Grafitadora 01", unit: "kg", dailyGoal: 4500, monthlyGoal: 99000 },
+            { id: "mach-2", code: "MQ-02", name: "Grafitadora de Forrageiras 02", unit: "kg", dailyGoal: 3800, monthlyGoal: 83600 },
+            { id: "mach-3", code: "MQ-03", name: "Ensacadora & Classificadora 03", unit: "sacas", dailyGoal: 500, monthlyGoal: 11000 }
+          ],
+          productions: [
+            {
+              id: "prod-1",
+              machineId: "mach-1",
+              cultivar: "Mombaça",
+              treatment: "Revestida / Grafitada",
+              startDt: `${today}T06:30`,
+              endDt: `${today}T11:30`,
+              durationMinutes: 300,
+              qty: 2600,
+              obs: "Lote MB-2026-09 • Revestimento calcário + grafite"
+            },
+            {
+              id: "prod-2",
+              machineId: "mach-1",
+              cultivar: "Zuri",
+              treatment: "Grafitada",
+              startDt: `${today}T13:00`,
+              endDt: `${today}T16:30`,
+              durationMinutes: 210,
+              qty: 1350,
+              obs: "Aplicação de grafite micronizado sem revestimento"
+            },
+            {
+              id: "prod-3",
+              machineId: "mach-2",
+              cultivar: "Massai",
+              treatment: "Revestida / Grafitada",
+              startDt: `${today}T07:00`,
+              endDt: `${today}T14:00`,
+              durationMinutes: 420,
+              qty: 3200,
+              obs: "Boa fluidez na descarga"
+            },
+            {
+              id: "prod-4",
+              machineId: "mach-3",
+              cultivar: "Marandu",
+              treatment: "Grafitada",
+              startDt: `${today}T07:00`,
+              endDt: `${today}T15:00`,
+              durationMinutes: 480,
+              qty: 420,
+              obs: "Sacas de 20 kg costuradas e paletizadas"
+            },
+            {
+              id: "prod-5",
+              machineId: "mach-1",
+              cultivar: "Tanzânia",
+              treatment: "Revestida / Grafitada",
+              startDt: `${yesterday}T07:00`,
+              endDt: `${yesterday}T16:00`,
+              durationMinutes: 540,
+              qty: 4400,
+              obs: "Produção do dia anterior"
+            }
+          ],
+          maintenances: [
+            {
+              id: "mnt-1",
+              machineId: "mach-1",
+              day: today,
+              startDt: `${today}T11:30`,
+              endDt: `${today}T12:25`,
+              durationMinutes: 55,
+              type: "Limpeza/Setup",
+              status: "Concluída",
+              obs: "Limpeza do tambor revestidor e troca de pó para cultivar Zuri (Grafitada)."
+            },
+            {
+              id: "mnt-2",
+              machineId: "mach-2",
+              day: today,
+              startDt: `${today}T14:00`,
+              endDt: `${today}T15:10`,
+              durationMinutes: 70,
+              type: "Preventiva",
+              status: "Concluída",
+              obs: "Lubrificação de mancais, inspeção de correias e aferição da balança."
+            },
+            {
+              id: "mnt-3",
+              machineId: "mach-3",
+              day: yesterday,
+              startDt: `${yesterday}T15:00`,
+              endDt: `${yesterday}T16:15`,
+              durationMinutes: 75,
+              type: "Corretiva",
+              status: "Concluída",
+              obs: "Substituição de sensor indutivo da esteira e ajuste da costura."
+            }
+          ]
+        };
+      }
+
+      function seedCultivars() {
+        const base = ["Mombaça", "Massai", "Tanzânia", "Zuri", "MG5 Vitória", "Marandu", "Piatã", "Xaraés", "Ruziziensis"];
+        const set = new Set(base);
+        (state.productions || []).forEach((p) => { if (p.cultivar) set.add(p.cultivar); });
+        return Array.from(set);
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const badge = document.getElementById("save-badge");
+          if (badge) {
+            badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-gm-limeDark"></span>Salvo em localStorage';
+          }
+        } catch (err) {
+          showToast("Não foi possível salvar no localStorage.", "error");
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.machines)) {
+              state.machines = parsed.machines;
+              state.productions = Array.isArray(parsed.productions) ? parsed.productions : [];
+              state.maintenances = Array.isArray(parsed.maintenances) ? parsed.maintenances : [];
+              state.cultivars = Array.isArray(parsed.cultivars) ? parsed.cultivars : seedCultivars();
+              return;
+            }
+          }
+        } catch (err) {
+          // fallback para dados de exemplo
+        }
+        state = buildSampleData();
+        if (!Array.isArray(state.cultivars)) state.cultivars = seedCultivars();
+        persistState();
+      }
+
+      window.restoreSampleData = function () {
+        state = buildSampleData();
+        persistState();
+        refreshAll();
+        showToast("Dados de exemplo restaurados!", "success");
+      };
+
+      window.clearAllData = function () {
+        state = { machines: [], productions: [], maintenances: [] };
+        persistState();
+        refreshAll();
+        showToast("Todos os dados foram removidos.");
+      };
+
+      function getMachine(id) {
+        return state.machines.find((m) => m.id === id) || null;
+      }
+
+      // Alternância de Abas
+      window.switchTab = function (tabName) {
+        const allTabs = ["produtividade", "cadastro", "cultivares", "manutencao", "relatorios"];
+        allTabs.forEach((name) => {
+          const panel = document.getElementById(`panel-${name}`);
+          const btn = document.getElementById(`tab-btn-${name}`);
+          if (name === tabName) {
+            panel.classList.remove("hidden");
+            btn.className = "inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-gm-red text-gm-red whitespace-nowrap transition";
+          } else {
+            panel.classList.add("hidden");
+            btn.className = "inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition";
+          }
+        });
+
+        if (tabName === "produtividade") {
+          renderDaySummaryAndTable();
+        } else if (tabName === "manutencao") {
+          renderMaintenanceTab();
+        } else if (tabName === "cultivares") {
+          renderCultivarsTab();
+        } else if (tabName === "cadastro") {
+          renderMachinesList();
+        } else if (tabName === "relatorios") {
+          renderReportsTab();
+        }
+      };
+
+      // Sincronização de selects
+      function setCultivarValue(v) {
+        const sel = document.getElementById("prod-cultivar");
+        if (v && !Array.from(sel.options).some((o) => o.value === v)) {
+          const o = document.createElement("option");
+          o.value = v; o.textContent = v;
+          sel.appendChild(o);
+        }
+        sel.value = v || "";
+      }
+
+      function syncCultivarSelect() {
+        const sel = document.getElementById("prod-cultivar");
+        if (!sel) return;
+        const prev = sel.value;
+        const list = (state.cultivars || []).slice().sort((a, b) => a.localeCompare(b, "pt-BR"));
+        sel.innerHTML = '<option value="">' + (list.length ? "Selecione a cultivar" : "Cadastre cultivares na aba Cultivares") + '</option>' +
+          list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        if (prev) setCultivarValue(prev);
+      }
+
+      window.addCultivar = function (e) {
+        if (e) e.preventDefault();
+        const inp = document.getElementById("cult-name");
+        const name = (inp.value || "").trim();
+        if (!name) { showToast("Digite o nome da cultivar.", "error"); return; }
+        if (state.cultivars.some((c) => c.toLowerCase() === name.toLowerCase())) { showToast("Essa cultivar já está cadastrada.", "error"); return; }
+        state.cultivars.push(name);
+        inp.value = "";
+        persistState();
+        refreshAll();
+        showToast(`Cultivar "${name}" cadastrada!`, "success");
+      };
+
+      window.deleteCultivar = function (idx) {
+        const name = state.cultivars[idx];
+        if (name === undefined) return;
+        const usedC = state.productions.filter((p) => p.cultivar === name).length;
+        if (usedC > 0) {
+          showToast(`Não é possível excluir "${name}": há ${usedC} lançamento(s) de produção com essa cultivar.`, "error");
+          return;
+        }
+        state.cultivars.splice(idx, 1);
+        state.machines.forEach((m) => { if (m.cultGoals) { delete m.cultGoals[name]; recalcMachineGoals(m); } });
+        persistState();
+        refreshAll();
+        showToast(`Cultivar "${name}" removida da lista. Os lançamentos antigos continuam salvos.`);
+      };
+
+      function renderCultivarsTab() {
+        const box = document.getElementById("cult-list");
+        if (!box) return;
+        const list = state.cultivars.map((c, i) => ({ c, i })).sort((a, b) => a.c.localeCompare(b.c, "pt-BR"));
+        if (!list.length) { box.innerHTML = '<p class="text-xs text-slate-500">Nenhuma cultivar cadastrada ainda.</p>'; return; }
+        box.innerHTML = list.map((x) => {
+          const n = state.productions.filter((p) => p.cultivar === x.c).length;
+          return `<div class="flex items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div class="min-w-0"><div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(x.c)}</div><div class="text-[11px] text-slate-500">${n} lançamento(s)</div></div>
+            <button type="button" onclick="deleteCultivar(${x.i})" class="text-xs font-semibold text-red-700 hover:underline shrink-0">Excluir</button></div>`;
+        }).join("");
+      }
+
+      function recalcMachineGoals(m) {
+        const vals = Object.values(m.cultGoals || {}).map(Number).filter((v) => v > 0);
+        if (!vals.length) return;
+        const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        m.dailyGoal = Math.round(avg * 100) / 100;
+        m.monthlyGoal = Math.round(avg * weekdaysInMonth(getCurrentMonth()) * 100) / 100;
+      }
+
+      window.saveCultGoals = function (machineId) {
+        const m = getMachine(machineId);
+        if (!m) return;
+        const goals = {};
+        document.querySelectorAll(`input[data-cg="${machineId}"]`).forEach((inp) => {
+          const v = parseFloat(inp.value);
+          if (v > 0) goals[inp.dataset.cv] = v;
+        });
+        m.cultGoals = goals;
+        recalcMachineGoals(m);
+        persistState();
+        refreshAll();
+        const n = Object.keys(goals).length;
+        showToast(n ? `Metas por cultivar de ${m.code} salvas. Meta diária (média): ${formatNum(m.dailyGoal)} ${m.unit}.` : `Sem metas por cultivar em ${m.code}; mantida a meta manual.`, "success");
+      };
+
+      function cultGoalsBlock(m) {
+        const cg = m.cultGoals || {};
+        const list = state.cultivars.slice().sort((a, b) => a.localeCompare(b, "pt-BR"));
+        if (!list.length) return '<p class="text-[11px] text-slate-500 pt-2 border-t border-slate-200">Cadastre cultivares na aba Cultivares para definir metas por cultivar.</p>';
+        return `<div class="pt-2 border-t border-slate-200">
+          <div class="text-[11px] font-bold text-slate-700 mb-1">Meta diária por cultivar (${escapeHtml(m.unit)})</div>
+          ${list.map((c) => `<div class="flex items-center gap-2 mb-1"><span class="text-xs flex-1 truncate">${escapeHtml(c)}</span><input type="number" min="0" step="0.01" data-cg="${escapeHtml(m.id)}" data-cv="${escapeHtml(c)}" value="${cg[c] ? cg[c] : ""}" placeholder="—" class="tabular-nums w-24 px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold" /></div>`).join("")}
+          <button type="button" onclick="saveCultGoals('${escapeHtml(m.id)}')" class="w-full mt-1 py-1.5 rounded-lg text-xs font-bold bg-gm-red hover:bg-gm-redDark text-white transition">Salvar metas por cultivar</button>
+          <p class="text-[10px] text-slate-500 mt-1">Meta diária da máquina = média das cultivares com meta. Meta mensal = média × dias úteis (seg–sex) do mês.</p>
+        </div>`;
+      }
+
+      function syncSelects() {
+        syncCultivarSelect();
+        const opts = state.machines.map((m) =>
+          `<option value="${escapeHtml(m.id)}">${escapeHtml(m.code)} — ${escapeHtml(m.name)} (${escapeHtml(m.unit)})</option>`
+        ).join("");
+
+        const allOpts = '<option value="ALL">Todas as máquinas</option>' + opts;
+
+        const prodMach = document.getElementById("prod-machine");
+        const prevPM = prodMach.value;
+        prodMach.innerHTML = opts || '<option value="">Cadastre uma máquina acima</option>';
+        if (state.machines.some((m) => m.id === prevPM)) prodMach.value = prevPM;
+
+        const maintMach = document.getElementById("maint-machine");
+        const prevMM = maintMach.value;
+        maintMach.innerHTML = opts || '<option value="">Cadastre uma máquina acima</option>';
+        if (state.machines.some((m) => m.id === prevMM)) maintMach.value = prevMM;
+
+        const dayMach = document.getElementById("day-summary-machine");
+        const prevDM = dayMach.value;
+        dayMach.innerHTML = allOpts;
+        if (Array.from(dayMach.options).some((o) => o.value === prevDM)) dayMach.value = prevDM;
+
+        const prodTableMach = document.getElementById("prod-filter-mach-table");
+        const prevPTM = prodTableMach.value;
+        prodTableMach.innerHTML = allOpts;
+        if (Array.from(prodTableMach.options).some((o) => o.value === prevPTM)) prodTableMach.value = prevPTM;
+
+        const maintFilterMach = document.getElementById("maint-filter-machine");
+        const prevMFM = maintFilterMach.value;
+        maintFilterMach.innerHTML = allOpts;
+        if (Array.from(maintFilterMach.options).some((o) => o.value === prevMFM)) maintFilterMach.value = prevMFM;
+
+        const repMach = document.getElementById("rep-machine");
+        const prevRM = repMach.value;
+        repMach.innerHTML = '<option value="ALL">Todas as máquinas (Visão Comparativa)</option>' + opts;
+        if (Array.from(repMach.options).some((o) => o.value === prevRM)) repMach.value = prevRM;
+      }
+
+      // Cadastro de Máquinas e Metas
+      window.syncSuggestedMonthlyGoal = function () {
+        const mInput = document.getElementById("mach-monthly-goal");
+        if (mInput.dataset.edited === "true") return;
+        const dVal = parseFloat(document.getElementById("mach-daily-goal").value) || 0;
+        mInput.value = Math.round(dVal * 22 * 100) / 100;
+      };
+
+      window.handleSaveMachine = function (e) {
+        e.preventDefault();
+        const code = document.getElementById("mach-code").value.trim();
+        const name = document.getElementById("mach-name").value.trim();
+        const unit = document.getElementById("mach-unit").value;
+        const dailyGoal = Math.max(0.01, parseFloat(document.getElementById("mach-daily-goal").value) || 0);
+        const monthlyGoal = Math.max(0.01, parseFloat(document.getElementById("mach-monthly-goal").value) || (dailyGoal * 22));
+
+        if (!code || !name) {
+          showToast("Preencha código e nome da máquina.", "error");
+          return;
+        }
+
+        const created = {
+          id: `mach-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          code,
+          name,
+          unit,
+          dailyGoal,
+          monthlyGoal
+        };
+
+        state.machines.push(created);
+        document.getElementById("machine-form").reset();
+        document.getElementById("mach-daily-goal").value = "3000";
+        document.getElementById("mach-monthly-goal").value = "66000";
+        document.getElementById("mach-monthly-goal").dataset.edited = "false";
+
+        persistState();
+        refreshAll();
+        document.getElementById("prod-machine").value = created.id;
+        onProdMachineChange();
+        showToast(`Máquina "${name}" cadastrada!`, "success");
+      };
+
+      window.updateMachineGoals = function (machineId) {
+        const m = getMachine(machineId);
+        if (!m) return;
+        const dInput = document.getElementById(`goal-d-${machineId}`);
+        const mInput = document.getElementById(`goal-m-${machineId}`);
+        const newDaily = Math.max(0.01, parseFloat(dInput.value) || m.dailyGoal);
+        const newMonthly = Math.max(0.01, parseFloat(mInput.value) || (newDaily * 22));
+        m.dailyGoal = newDaily;
+        m.monthlyGoal = newMonthly;
+        persistState();
+        refreshAll();
+        showToast(`Metas de ${m.code} atualizadas!`, "success");
+      };
+
+      window.deleteMachine = function (machineId) {
+        const m = getMachine(machineId);
+        if (!m) return;
+        const usedN = state.productions.filter((p) => p.machineId === machineId).length;
+        if (usedN > 0) {
+          showToast(`Não é possível excluir "${m.code}": há ${usedN} lançamento(s) de produção nessa máquina.`, "error");
+          return;
+        }
+        state.machines = state.machines.filter((item) => item.id !== machineId);
+        state.productions = state.productions.filter((p) => p.machineId !== machineId);
+        state.maintenances = state.maintenances.filter((mnt) => mnt.machineId !== machineId);
+        persistState();
+        refreshAll();
+        showToast(`Máquina "${m.code}" removida.`);
+      };
+
+      function renderMachinesList() {
+        const grid = document.getElementById("machines-list-grid");
+        if (state.machines.length === 0) {
+          grid.innerHTML = '<p class="text-xs text-slate-500 col-span-full">Nenhuma máquina cadastrada ainda.</p>';
+          return;
+        }
+
+        grid.innerHTML = state.machines.map((m) => `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-gm-redSoft text-gm-red">${escapeHtml(m.code)}</span>
+                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Unidade: <strong>${escapeHtml(m.unit)}</strong></p>
+              </div>
+              <button type="button" onclick="deleteMachine('${escapeHtml(m.id)}')" class="text-xs font-semibold text-red-700 hover:underline shrink-0">Excluir</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Meta Diária</label>
+                <input type="number" id="goal-d-${escapeHtml(m.id)}" min="0.01" step="0.01" value="${m.dailyGoal}" ${m.cultGoals && Object.keys(m.cultGoals).length ? "readonly" : ""} class="tabular-nums w-full px-2 py-1 bg-white border border-slate-300 rounded-md font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Meta Mensal</label>
+                <input type="number" id="goal-m-${escapeHtml(m.id)}" min="0.01" step="0.01" value="${m.monthlyGoal}" ${m.cultGoals && Object.keys(m.cultGoals).length ? "readonly" : ""} class="tabular-nums w-full px-2 py-1 bg-white border border-slate-300 rounded-md font-semibold" />
+              </div>
+            </div>
+
+            <button type="button" onclick="updateMachineGoals('${escapeHtml(m.id)}')" class="w-full py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition">
+              Atualizar Metas
+            </button>
+            ${cultGoalsBlock(m)}
+          </div>
+        `).join("");
+      }
+
+      // Formulário de Produtividade
+      window.onProdMachineChange = function () {
+        const m = getMachine(document.getElementById("prod-machine").value);
+        document.getElementById("prod-qty-unit-badge").textContent = m ? m.unit : "kg";
+        updateProdCalcPreview();
+      };
+
+      let prodControls = [];
+
+      function nextControlDt() {
+        if (prodControls.length) {
+          const last = prodControls[prodControls.length - 1].dt;
+          if (last) {
+            const d = new Date(last);
+            if (!Number.isNaN(d.getTime())) {
+              d.setHours(d.getHours() + 1);
+              const p = (n) => String(n).padStart(2, "0");
+              return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+            }
+          }
+        }
+        const s = document.getElementById("prod-start").value;
+        if (s) return s;
+        const n = new Date();
+        const p = (x) => String(x).padStart(2, "0");
+        return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}T${p(n.getHours())}:${p(n.getMinutes())}`;
+      }
+
+      function renderControls() {
+        const box = document.getElementById("prod-controls-list");
+        if (!box) return;
+        if (!prodControls.length) {
+          box.innerHTML = '<p class="text-[11px] text-slate-500">Nenhuma leitura. Toque em "+ Leitura" para registrar PMS e umidade.</p>';
+          return;
+        }
+        box.innerHTML = prodControls.map((c, i) => `
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end bg-white border border-slate-200 rounded-lg p-2">
+            <div class="col-span-2 sm:col-span-2">
+              <label class="block text-[10px] text-slate-500 mb-0.5">Data e horário</label>
+              <input type="datetime-local" value="${escapeHtml(c.dt || "")}" onchange="updateControl(${i},'dt',this.value)" class="tabular-nums w-full px-2 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">PMS (g)</label>
+              <input type="number" step="0.01" min="0" value="${c.pms === "" || c.pms == null ? "" : c.pms}" oninput="updateControl(${i},'pms',this.value)" class="tabular-nums w-full px-2 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Umidade (%)</label>
+              <input type="number" step="0.1" min="0" max="100" value="${c.umid === "" || c.umid == null ? "" : c.umid}" oninput="updateControl(${i},'umid',this.value)" class="tabular-nums w-full px-2 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md" />
+            </div>
+            <button type="button" onclick="removeControl(${i})" class="text-xs font-semibold text-red-700 py-1.5">Remover</button>
+          </div>`).join("");
+      }
+
+      window.addControl = function () {
+        prodControls.push({ dt: nextControlDt(), pms: "", umid: "" });
+        renderControls();
+      };
+      window.updateControl = function (i, f, v) { if (prodControls[i]) prodControls[i][f] = v; };
+      window.removeControl = function (i) { prodControls.splice(i, 1); renderControls(); };
+
+      function cleanControls() {
+        return prodControls
+          .filter((c) => c.dt && (c.pms !== "" || c.umid !== ""))
+          .map((c) => ({ dt: c.dt, pms: c.pms === "" ? null : Number(c.pms), umid: c.umid === "" ? null : Number(c.umid) }))
+          .sort((a, b) => (a.dt < b.dt ? -1 : 1));
+      }
+
+      function getStatusBadge(s) {
+        if (s === "Concluído") return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-green-50 text-green-700 border border-green-200">Concluído</span>';
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Em produção</span>';
+      }
+
+      function getLunchMin() {
+        const el = document.getElementById("prod-lunch");
+        const v = el ? parseInt(el.value, 10) : 90;
+        return Number.isFinite(v) && v >= 0 ? v : 0;
+      }
+
+      function netProdMinutes(startDt, endDt) {
+        const d = calcDiffMinutes(startDt, endDt);
+        if (d === null || d < 0) return d;
+        return Math.max(0, d - getLunchMin());
+      }
+
+      window.updateProdCalcPreview = function () {
+        const startVal = document.getElementById("prod-start").value;
+        const endVal = document.getElementById("prod-end").value;
+        const qty = parseFloat(document.getElementById("prod-qty").value) || 0;
+        const m = getMachine(document.getElementById("prod-machine").value);
+        const editId = document.getElementById("prod-edit-id").value;
+
+        const diff = netProdMinutes(startVal, endVal);
+        const durBox = document.getElementById("prod-duration-box");
+        if (diff === null) {
+          durBox.textContent = "0h 00min";
+          durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg";
+        } else if (diff < 0) {
+          durBox.textContent = "Término antes do início";
+          durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg";
+        } else {
+          durBox.textContent = formatMinutes(diff);
+          durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg";
+        }
+
+        const goalBox = document.getElementById("prod-goal-preview-box");
+        if (!m) {
+          goalBox.textContent = "Meta: 0 • 0,0%";
+          return;
+        }
+        const dayStr = startVal ? startVal.slice(0, 10) : (document.getElementById("day-summary-date").value || getTodayDate());
+        const sameDayOther = state.productions
+          .filter((p) => p.machineId === m.id && p.id !== editId && p.startDt && p.startDt.slice(0, 10) === dayStr)
+          .reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+
+        const totalDiaComNovo = sameDayOther + qty;
+        const pct = m.dailyGoal > 0 ? (totalDiaComNovo / m.dailyGoal) * 100 : 0;
+        goalBox.textContent = `Meta: ${formatNum(m.dailyGoal)} ${m.unit} • ${formatPct(pct)}`;
+      };
+
+      function resetProdForm() {
+        document.getElementById("prod-edit-id").value = "";
+        document.getElementById("prod-form-title").textContent = "Registrar Produção de Sementes";
+        document.getElementById("btn-submit-prod").textContent = "Registrar Produção";
+        document.getElementById("btn-cancel-prod").classList.add("hidden");
+
+        const dayStr = document.getElementById("day-summary-date").value || getTodayDate();
+        setCultivarValue("");
+        document.getElementById("prod-lot").value = "";
+        document.getElementById("prod-status").value = "Em produção";
+        prodControls = [];
+        renderControls();
+        document.getElementById("prod-lunch").value = 90;
+        document.getElementById("prod-treatment").value = "Revestida / Grafitada";
+        document.getElementById("prod-qty").value = "";
+        document.getElementById("prod-start").value = `${dayStr}T07:00`;
+        document.getElementById("prod-end").value = `${dayStr}T12:00`;
+        document.getElementById("prod-obs").value = "";
+
+        onProdMachineChange();
+      }
+
+      window.cancelProdEdit = function () {
+        resetProdForm();
+        showToast("Edição de produção cancelada.");
+      };
+
+      window.startProdEdit = function (id) {
+        const rec = state.productions.find((p) => p.id === id);
+        if (!rec) return;
+
+        document.getElementById("prod-edit-id").value = rec.id;
+        document.getElementById("prod-form-title").textContent = "Editando Registro de Produção";
+        document.getElementById("btn-submit-prod").textContent = "Atualizar Produção";
+        document.getElementById("btn-cancel-prod").classList.remove("hidden");
+
+        document.getElementById("prod-machine").value = rec.machineId;
+        setCultivarValue(rec.cultivar);
+        document.getElementById("prod-lot").value = rec.lot || "";
+        document.getElementById("prod-status").value = rec.status || "Concluído";
+        prodControls = (rec.controls || []).map((c) => ({ dt: c.dt, pms: c.pms == null ? "" : c.pms, umid: c.umid == null ? "" : c.umid }));
+        renderControls();
+        document.getElementById("prod-lunch").value = Number(rec.lunchMinutes) >= 0 && rec.lunchMinutes !== undefined ? rec.lunchMinutes : 0;
+        document.getElementById("prod-treatment").value = rec.treatment;
+        document.getElementById("prod-qty").value = rec.qty;
+        document.getElementById("prod-start").value = rec.startDt;
+        document.getElementById("prod-end").value = rec.endDt;
+        document.getElementById("prod-obs").value = rec.obs || "";
+
+        onProdMachineChange();
+        window.scrollTo({ top: 160, behavior: "smooth" });
+      };
+
+      window.deleteProduction = function (id) {
+        state.productions = state.productions.filter((p) => p.id !== id);
+        if (document.getElementById("prod-edit-id").value === id) {
+          resetProdForm();
+        }
+        persistState();
+        refreshAll();
+        showToast("Lançamento de produção excluído.");
+      };
+
+      window.handleSaveProduction = function (e) {
+        e.preventDefault();
+        if (state.machines.length === 0) {
+          showToast("Cadastre uma máquina antes de lançar produção.", "error");
+          return;
+        }
+
+        const machineId = document.getElementById("prod-machine").value;
+        const cultivar = document.getElementById("prod-cultivar").value.trim();
+        const lot = document.getElementById("prod-lot").value.trim();
+        if (!lot) {
+          showToast("Informe o número do lote.", "error");
+          document.getElementById("prod-lot").focus();
+          return;
+        }
+        const treatment = document.getElementById("prod-treatment").value;
+        const qty = parseFloat(document.getElementById("prod-qty").value) || 0;
+        const startDt = document.getElementById("prod-start").value;
+        const endDt = document.getElementById("prod-end").value;
+        const obs = document.getElementById("prod-obs").value.trim();
+
+        if (!machineId || !cultivar || !treatment || qty <= 0) {
+          showToast("Preencha máquina, cultivar, tratamento e quantidade maior que zero.", "error");
+          return;
+        }
+
+        const lunchMinutes = getLunchMin();
+        const durationMinutes = netProdMinutes(startDt, endDt);
+        if (durationMinutes === null || durationMinutes < 0) {
+          showToast("A data e horário de término não podem ser anteriores ao início.", "error");
+          return;
+        }
+
+        const editId = document.getElementById("prod-edit-id").value;
+        if (editId) {
+          const idx = state.productions.findIndex((p) => p.id === editId);
+          if (idx !== -1) {
+            state.productions[idx] = {
+              ...state.productions[idx],
+              machineId,
+              cultivar,
+              treatment,
+              startDt,
+              endDt,
+              durationMinutes,
+              lunchMinutes,
+              status: document.getElementById("prod-status").value,
+            lot,
+              controls: cleanControls(),
+              qty,
+              obs
+            };
+            showToast("Lançamento de produção atualizado!", "success");
+          }
+        } else {
+          state.productions.unshift({
+            id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            machineId,
+            cultivar,
+            treatment,
+            startDt,
+            endDt,
+            durationMinutes,
+            lunchMinutes,
+            status: document.getElementById("prod-status").value,
+            lot,
+            controls: cleanControls(),
+            qty,
+            obs
+          });
+          showToast("Produção registrada com sucesso!", "success");
+        }
+
+        persistState();
+        refreshAll();
+        resetProdForm();
+      };
+
+      function getTreatmentBadge(treatment) {
+        if (treatment === "Revestida / Grafitada") {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-gm-orangeSoft text-gm-orange border border-orange-200">Revestida / Grafitada</span>';
+        }
+        if (treatment === "Convencional") { return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300">Convencional</span>'; }
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-gm-limeSoft text-gm-limeDark border border-lime-300">Grafitada</span>';
+      }
+
+      window.onDaySummaryDateChange = function () {
+        const d = document.getElementById("day-summary-date").value;
+        if (d && !document.getElementById("prod-edit-id").value) {
+          document.getElementById("prod-start").value = `${d}T07:00`;
+          document.getElementById("prod-end").value = `${d}T12:00`;
+          updateProdCalcPreview();
+        }
+        renderDaySummaryAndTable();
+      };
+
+      function bindAutoFilters() {
+        ["day-summary-machine", "day-summary-date", "prod-filter-mach-table", "prod-filter-treatment", "prod-filter-status", "prod-filter-lot", "prod-filter-search"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el || el.dataset.autoBound) return;
+          el.dataset.autoBound = "1";
+          const h = () => {
+            if (id === "day-summary-machine" || id === "prod-filter-mach-table") { window.syncMachFilter(el); }
+            else { renderDaySummaryAndTable(); }
+          };
+          el.addEventListener("input", h);
+          el.addEventListener("change", h);
+        });
+      }
+      document.addEventListener("DOMContentLoaded", bindAutoFilters);
+      setTimeout(bindAutoFilters, 300);
+      setTimeout(bindAutoFilters, 1500);
+
+      window.syncMachFilter = function (el) {
+        const v = el.value;
+        ["day-summary-machine", "prod-filter-mach-table"].forEach((id) => {
+          const o = document.getElementById(id);
+          if (o && o !== el && Array.from(o.options).some((x) => x.value === v)) o.value = v;
+        });
+        renderDaySummaryAndTable();
+      };
+
+      function renderDayByMachine(dayStr) {
+        const box = document.getElementById("day-by-machine");
+        if (!box) return;
+        if (!state.machines.length) { box.innerHTML = ""; return; }
+        const selM = (document.getElementById("day-summary-machine") || {}).value || "ALL";
+        const scopeMs = selM === "ALL" ? state.machines : state.machines.filter((m) => m.id === selM);
+        const rows = scopeMs.map((m) => {
+          const produced = state.productions
+            .filter((p) => p.machineId === m.id && p.startDt && p.startDt.slice(0, 10) === dayStr)
+            .reduce((a, p) => a + (Number(p.qty) || 0), 0);
+          const goal = Number(m.dailyGoal) || 0;
+          return { m: m, produced: produced, goal: goal, pct: goal > 0 ? (produced / goal) * 100 : 0 };
+        });
+        const byUnit = {};
+        rows.forEach((r) => {
+          const u = r.m.unit || "";
+          if (!byUnit[u]) byUnit[u] = { produced: 0, goal: 0 };
+          byUnit[u].produced += r.produced;
+          byUnit[u].goal += r.goal;
+        });
+        const cards = rows.map((r) => `
+          <div class="rounded-lg border border-slate-200 bg-white p-3">
+            <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(r.m.code)} — ${escapeHtml(r.m.name)}</div>
+            <div class="mt-1 tabular-nums"><span class="text-xl font-extrabold text-slate-900">${formatNum(r.produced)}</span> <span class="text-xs text-slate-500">${escapeHtml(r.m.unit)} de ${formatNum(r.goal)}</span></div>
+            <div class="h-2 mt-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-gradient-to-r from-gm-orange to-gm-limeDark" style="width:${Math.min(100, r.pct)}%"></div></div>
+            <div class="text-xs font-bold text-gm-orange mt-1 tabular-nums">${formatPct(r.pct)}</div>
+          </div>`).join("");
+        const totals = Object.keys(byUnit).map((u) => {
+          const t = byUnit[u];
+          const pc = t.goal > 0 ? (t.produced / t.goal) * 100 : 0;
+          return `<div class="tabular-nums"><span class="text-2xl font-extrabold text-gm-red">${formatNum(t.produced)}</span> <span class="text-sm font-semibold text-slate-700">${escapeHtml(u)}</span> <span class="text-xs text-slate-500">• meta ${formatNum(t.goal)} • ${formatPct(pc)}</span></div>`;
+        }).join("");
+        box.innerHTML = `
+          <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90">
+            <div class="text-xs font-bold uppercase tracking-wider text-gm-red mb-3">Produção por Máquina no Dia — ${formatDateBr(dayStr)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards}</div>
+            <div class="mt-4 pt-3 border-t border-slate-200">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">${selM === "ALL" ? "Total de todas as máquinas" : "Total da máquina selecionada"}</div>
+              ${totals}
+            </div>
+          </div>`;
+      }
+
+      function renderDaySummaryAndTable() {
+        const dayStr = document.getElementById("day-summary-date").value || getTodayDate();
+        const machSummaryFilter = document.getElementById("day-summary-machine").value;
+
+        document.getElementById("badge-prod-count").textContent = state.productions.length;
+        document.getElementById("day-summary-date-label").textContent = formatDateBr(dayStr);
+
+        const machinesScope = machSummaryFilter === "ALL"
+          ? state.machines
+          : state.machines.filter((m) => m.id === machSummaryFilter);
+
+        const dayProds = state.productions.filter((p) =>
+          p.startDt && p.startDt.slice(0, 10) === dayStr && (machSummaryFilter === "ALL" || p.machineId === machSummaryFilter)
+        );
+
+        const dayProduced = dayProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+        const dayGoal = machinesScope.reduce((acc, m) => acc + (Number(m.dailyGoal) || 0), 0);
+        const pct = dayGoal > 0 ? (dayProduced / dayGoal) * 100 : 0;
+        const barWidth = Math.min(100, Math.max(0, pct));
+
+        const unitHint = machinesScope.length === 1 ? ` ${machinesScope[0].unit}` : "";
+        document.getElementById("day-sum-produced").textContent = `${formatNum(dayProduced)}${unitHint}`;
+        document.getElementById("day-sum-goal").textContent = `${formatNum(dayGoal)}${unitHint}`;
+        document.getElementById("day-sum-pct").textContent = formatPct(pct);
+        document.getElementById("day-progress-pct-label").textContent = formatPct(pct);
+        document.getElementById("day-progress-bar").style.width = `${barWidth}%`;
+        renderDayByMachine(dayStr);
+
+        const statusEl = document.getElementById("day-progress-status");
+        if (dayGoal <= 0) {
+          statusEl.textContent = "Cadastre uma máquina com meta diária para acompanhar o progresso";
+        } else if (pct >= 100) {
+          statusEl.textContent = "Meta diária atingida ou superada!";
+        } else {
+          const faltante = Math.max(0, dayGoal - dayProduced);
+          statusEl.textContent = `Faltam ${formatNum(faltante)}${unitHint} para atingir a meta diária`;
+        }
+
+        // Tabela filtrável
+        const searchTerm = (document.getElementById("prod-filter-search").value || "").trim().toLowerCase();
+        const treatFilter = document.getElementById("prod-filter-treatment").value;
+        const tableMachFilter = document.getElementById("prod-filter-mach-table").value;
+        const statusFilter = document.getElementById("prod-filter-status").value;
+        const lotSel = document.getElementById("prod-filter-lot");
+        const lots = Array.from(new Set(state.productions.map((p) => p.lot).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+        const prevLot = lotSel.value;
+        lotSel.innerHTML = '<option value="ALL">Todos os lotes</option>' + lots.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join("");
+        lotSel.value = lots.includes(prevLot) ? prevLot : "ALL";
+        const lotFilter = lotSel.value;
+
+        const filtered = state.productions.filter((p) => {
+          if (tableMachFilter !== "ALL" && p.machineId !== tableMachFilter) return false;
+          if (treatFilter !== "ALL" && p.treatment !== treatFilter) return false;
+          if (statusFilter !== "ALL" && (p.status || "Concluído") !== statusFilter) return false;
+          if (lotFilter !== "ALL" && p.lot !== lotFilter) return false;
+          if (searchTerm) {
+            const m = getMachine(p.machineId);
+            const hay = `${p.cultivar} ${p.lot || ""} ${p.treatment} ${p.obs} ${m ? m.name : ""} ${m ? m.code : ""}`.toLowerCase();
+            if (!hay.includes(searchTerm)) return false;
+          }
+          return true;
+        });
+
+        const tbody = document.getElementById("prod-history-tbody");
+        const emptyState = document.getElementById("prod-empty-state");
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = "";
+          emptyState.classList.remove("hidden");
+          return;
+        }
+
+        emptyState.classList.add("hidden");
+        tbody.innerHTML = filtered.map((p) => {
+          const m = getMachine(p.machineId);
+          const mLabel = m ? `${m.code} — ${m.name}` : "Máquina removida";
+          const unit = m ? m.unit : "";
+          const pDay = p.startDt ? p.startDt.slice(0, 10) : "";
+          const sameDaySum = state.productions
+            .filter((x) => x.machineId === p.machineId && x.startDt && x.startDt.slice(0, 10) === pDay)
+            .reduce((acc, x) => acc + (Number(x.qty) || 0), 0);
+          const pctItem = m && m.dailyGoal > 0 ? (sameDaySum / m.dailyGoal) * 100 : 0;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(mLabel)}</td>
+              <td class="py-3 px-4">
+                <div class="font-bold text-slate-900">${escapeHtml(p.cultivar)}</div>
+                <div class="text-[11px] text-slate-500">Lote: <strong>${escapeHtml(p.lot || "—")}</strong></div>
+                <div class="mt-1">${getTreatmentBadge(p.treatment)} ${getStatusBadge(p.status || "Concluído")}</div>
+                ${(p.controls && p.controls.length) ? `<div class="mt-1 text-[11px] text-slate-500">${p.controls.length} leitura(s) PMS/umidade</div>` : ""}
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                <div><strong>Início:</strong> ${escapeHtml(formatDateTimeBr(p.startDt))}</div>
+                <div><strong>Fim:</strong> ${escapeHtml(formatDateTimeBr(p.endDt))}</div>
+              </td>
+              <td class="py-3 px-4 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">${escapeHtml(formatMinutes(p.durationMinutes))}</td>
+              <td class="py-3 px-4 text-right font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
+                ${formatNum(p.qty)} <span class="text-xs font-normal text-slate-500">${escapeHtml(unit)}</span>
+              </td>
+              <td class="py-3 px-4 text-right font-extrabold tabular-nums whitespace-nowrap ${pctItem >= 100 ? "text-gm-limeDark" : "text-gm-orange"}">
+                ${formatPct(pctItem)}
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600 max-w-xs">${escapeHtml(p.obs || "—")}</td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" onclick="startProdEdit('${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Editar</button>
+                  <button type="button" onclick="deleteProduction('${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-gm-red transition">Excluir</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // Aba 2: Manutenção
+      window.syncMaintDateTimesWithDay = function () {
+        const dayVal = document.getElementById("maint-day").value;
+        if (!dayVal || document.getElementById("maint-edit-id").value) return;
+        document.getElementById("maint-start").value = `${dayVal}T08:00`;
+        document.getElementById("maint-end").value = `${dayVal}T09:00`;
+        calculateMaintDuration();
+      };
+
+      window.calculateMaintDuration = function () {
+        const startVal = document.getElementById("maint-start").value;
+        const endVal = document.getElementById("maint-end").value;
+        const diff = calcDiffMinutes(startVal, endVal);
+        const box = document.getElementById("maint-duration-box");
+
+        if (diff === null) {
+          box.textContent = "0h 00min";
+          box.className = "tabular-nums w-full px-3.5 py-2 text-sm font-extrabold text-gm-orange bg-gm-orangeSoft border border-orange-200 rounded-lg";
+        } else if (diff < 0) {
+          box.textContent = "Final anterior ao início";
+          box.className = "tabular-nums w-full px-3.5 py-2 text-sm font-extrabold text-red-700 bg-red-50 border border-red-200 rounded-lg";
+        } else {
+          box.textContent = formatMinutes(diff);
+          box.className = "tabular-nums w-full px-3.5 py-2 text-sm font-extrabold text-gm-orange bg-gm-orangeSoft border border-orange-200 rounded-lg";
+        }
+      };
+
+      function resetMaintForm() {
+        const today = getTodayDate();
+        document.getElementById("maint-edit-id").value = "";
+        document.getElementById("maint-form-title").textContent = "Registrar Manutenção da Máquina";
+        document.getElementById("btn-submit-maint").textContent = "Salvar Manutenção";
+        document.getElementById("btn-cancel-maint").classList.add("hidden");
+
+        document.getElementById("maint-day").value = today;
+        document.getElementById("maint-start").value = `${today}T08:00`;
+        document.getElementById("maint-end").value = `${today}T09:00`;
+        document.getElementById("maint-type").value = "Preventiva";
+        document.getElementById("maint-status").value = "Concluída";
+        document.getElementById("maint-obs").value = "";
+        calculateMaintDuration();
+      }
+
+      window.cancelMaintEdit = function () {
+        resetMaintForm();
+        showToast("Edição de manutenção cancelada.");
+      };
+
+      window.startMaintEdit = function (id) {
+        const rec = state.maintenances.find((m) => m.id === id);
+        if (!rec) return;
+
+        document.getElementById("maint-edit-id").value = rec.id;
+        document.getElementById("maint-form-title").textContent = "Editando Registro de Manutenção";
+        document.getElementById("btn-submit-maint").textContent = "Atualizar Manutenção";
+        document.getElementById("btn-cancel-maint").classList.remove("hidden");
+
+        document.getElementById("maint-machine").value = rec.machineId;
+        document.getElementById("maint-day").value = rec.day || (rec.startDt ? rec.startDt.slice(0, 10) : getTodayDate());
+        document.getElementById("maint-start").value = rec.startDt;
+        document.getElementById("maint-end").value = rec.endDt;
+        document.getElementById("maint-type").value = rec.type;
+        document.getElementById("maint-status").value = rec.status;
+        document.getElementById("maint-obs").value = rec.obs;
+        calculateMaintDuration();
+
+        window.scrollTo({ top: 160, behavior: "smooth" });
+      };
+
+      window.deleteMaintenance = function (id) {
+        state.maintenances = state.maintenances.filter((m) => m.id !== id);
+        if (document.getElementById("maint-edit-id").value === id) {
+          resetMaintForm();
+        }
+        persistState();
+        refreshAll();
+        showToast("Manutenção excluída.");
+      };
+
+      window.clearMaintDateFilter = function () {
+        document.getElementById("maint-filter-date").value = "";
+        renderMaintenanceTab();
+      };
+
+      window.handleSaveMaintenance = function (e) {
+        e.preventDefault();
+        if (state.machines.length === 0) {
+          showToast("Cadastre uma máquina antes de registrar manutenção.", "error");
+          return;
+        }
+
+        const machineId = document.getElementById("maint-machine").value;
+        const day = document.getElementById("maint-day").value;
+        const startDt = document.getElementById("maint-start").value;
+        const endDt = document.getElementById("maint-end").value;
+        const type = document.getElementById("maint-type").value;
+        const status = document.getElementById("maint-status").value;
+        const obs = document.getElementById("maint-obs").value.trim();
+
+        const durationMinutes = calcDiffMinutes(startDt, endDt);
+        if (!machineId || !day || !startDt || !endDt || !obs) {
+          showToast("Preencha todos os campos e a observação da manutenção.", "error");
+          return;
+        }
+        if (durationMinutes === null || durationMinutes < 0) {
+          showToast("A data e hora final não podem ser anteriores à inicial.", "error");
+          return;
+        }
+
+        const editId = document.getElementById("maint-edit-id").value;
+        if (editId) {
+          const idx = state.maintenances.findIndex((m) => m.id === editId);
+          if (idx !== -1) {
+            state.maintenances[idx] = {
+              ...state.maintenances[idx],
+              machineId,
+              day,
+              startDt,
+              endDt,
+              durationMinutes,
+              type,
+              status,
+              obs
+            };
+            showToast("Manutenção atualizada!", "success");
+          }
+        } else {
+          state.maintenances.unshift({
+            id: `mnt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            machineId,
+            day,
+            startDt,
+            endDt,
+            durationMinutes,
+            type,
+            status,
+            obs
+          });
+          showToast("Manutenção registrada com sucesso!", "success");
+        }
+
+        persistState();
+        refreshAll();
+        resetMaintForm();
+      };
+
+      function renderMaintenanceTab() {
+        document.getElementById("badge-maint-count").textContent = state.maintenances.length;
+
+        const mFilter = document.getElementById("maint-filter-machine").value;
+        const dFilter = document.getElementById("maint-filter-date").value;
+
+        const filtered = state.maintenances.filter((item) => {
+          if (mFilter !== "ALL" && item.machineId !== mFilter) return false;
+          if (dFilter && item.day !== dFilter) return false;
+          return true;
+        });
+
+        const totalMins = filtered.reduce((acc, item) => acc + (Number(item.durationMinutes) || 0), 0);
+        const avgMins = filtered.length > 0 ? Math.round(totalMins / filtered.length) : 0;
+
+        const perMachineMins = new Map();
+        filtered.forEach((item) => {
+          perMachineMins.set(item.machineId, (perMachineMins.get(item.machineId) || 0) + (Number(item.durationMinutes) || 0));
+        });
+
+        let worstLabel = "—";
+        let worstMins = 0;
+        for (const [mId, mins] of perMachineMins.entries()) {
+          if (mins > worstMins) {
+            worstMins = mins;
+            const mObj = getMachine(mId);
+            worstLabel = mObj ? `${mObj.code} — ${mObj.name}` : "Máquina";
+          }
+        }
+
+        document.getElementById("maint-kpi-total").textContent = formatMinutes(totalMins);
+        document.getElementById("maint-kpi-count").textContent = `${filtered.length} manutenção(ões) no filtro`;
+        document.getElementById("maint-kpi-avg").textContent = formatMinutes(avgMins);
+        document.getElementById("maint-kpi-worst-machine").textContent = worstLabel;
+        document.getElementById("maint-kpi-worst-time").textContent = `${formatMinutes(worstMins)} acumulados`;
+
+        const tbody = document.getElementById("maint-history-tbody");
+        const emptyEl = document.getElementById("maint-empty-state");
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = "";
+          emptyEl.classList.remove("hidden");
+          return;
+        }
+
+        emptyEl.classList.add("hidden");
+        tbody.innerHTML = filtered.map((item) => {
+          const m = getMachine(item.machineId);
+          const mName = m ? `${m.code} — ${m.name}` : "Máquina removida";
+          const statusCls = item.status === "Em andamento"
+            ? "bg-red-50 text-gm-red border-red-200"
+            : "bg-gm-limeSoft text-gm-limeDark border-lime-300";
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(mName)}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800 tabular-nums whitespace-nowrap">${escapeHtml(formatDateBr(item.day))}</td>
+              <td class="py-3 px-4 text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                <div><strong>Início:</strong> ${escapeHtml(formatDateTimeBr(item.startDt))}</div>
+                <div><strong>Final:</strong> ${escapeHtml(formatDateTimeBr(item.endDt))}</div>
+              </td>
+              <td class="py-3 px-4 text-right font-extrabold text-gm-orange tabular-nums whitespace-nowrap">${escapeHtml(formatMinutes(item.durationMinutes))}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <div class="text-xs font-bold text-slate-800">${escapeHtml(item.type)}</div>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusCls}">${escapeHtml(item.status)}</span>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-700 max-w-md">
+                <p class="whitespace-pre-line leading-relaxed">${escapeHtml(item.obs)}</p>
+              </td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" onclick="startMaintEdit('${escapeHtml(item.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Editar</button>
+                  <button type="button" onclick="deleteMaintenance('${escapeHtml(item.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-gm-red transition">Excluir</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // Aba 3: Relatórios por Máquina
+      window.onReportDateChange = function () {
+        const dVal = document.getElementById("rep-ref-date").value;
+        if (dVal) {
+          document.getElementById("rep-ref-month").value = getMonthFromDateStr(dVal);
+        }
+        renderReportsTab();
+      };
+
+      function getMachineReportRow(m, refDateStr, refMonthStr) {
+        const dayProds = state.productions.filter((p) =>
+          p.machineId === m.id && p.startDt && p.startDt.slice(0, 10) === refDateStr
+        );
+        const monthProds = state.productions.filter((p) =>
+          p.machineId === m.id && getMonthFromDateStr(p.startDt) === refMonthStr
+        );
+        const monthMaints = state.maintenances.filter((mnt) => {
+          const mDay = mnt.day || (mnt.startDt ? mnt.startDt.slice(0, 10) : "");
+          return mnt.machineId === m.id && getMonthFromDateStr(mDay) === refMonthStr;
+        });
+
+        const dailyProduced = dayProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+        const dailyGoal = Number(m.dailyGoal) || 0;
+        const dailyPct = dailyGoal > 0 ? (dailyProduced / dailyGoal) * 100 : 0;
+
+        const monthlyProduced = monthProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+        const monthlyGoal = dailyGoal > 0 ? dailyGoal * weekdaysInMonth(refMonthStr) : (Number(m.monthlyGoal) || 0);
+        const monthlyPct = monthlyGoal > 0 ? (monthlyProduced / monthlyGoal) * 100 : 0;
+
+        const opMinutes = monthProds.reduce((acc, p) => acc + (Number(p.durationMinutes) || 0), 0);
+        const maintMinutes = monthMaints.reduce((acc, mnt) => acc + (Number(mnt.durationMinutes) || 0), 0);
+
+        return {
+          machine: m,
+          dailyProduced,
+          dailyGoal,
+          dailyPct,
+          monthlyProduced,
+          monthlyGoal,
+          monthlyPct,
+          opMinutes,
+          maintMinutes
+        };
+      }
+
+      function renderSvgChart(rows) {
+        const container = document.getElementById("rep-svg-chart-container");
+        if (!rows.length) {
+          container.innerHTML = '<div class="py-12 text-center text-xs text-slate-400">Sem dados para exibir no gráfico.</div>';
+          return;
+        }
+
+        const maxVal = Math.max(100, ...rows.flatMap((r) => [r.dailyPct, r.monthlyPct]));
+        const barRowsHtml = rows.map((r) => {
+          const wDia = Math.min(100, Math.max(0, (r.dailyPct / maxVal) * 100));
+          const wMes = Math.min(100, Math.max(0, (r.monthlyPct / maxVal) * 100));
+
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-800 tabular-nums">
+                <span>${escapeHtml(r.machine.code)} — ${escapeHtml(r.machine.name)}</span>
+                <span class="text-slate-500 font-medium">Dia: ${formatPct(r.dailyPct)} | Mês: ${formatPct(r.monthlyPct)}</span>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-12 text-[11px] font-semibold text-gm-red">Diária</span>
+                  <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-gm-red rounded-full" style="width: ${wDia}%"></div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-12 text-[11px] font-semibold text-gm-orange">Mensal</span>
+                  <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-gm-orange rounded-full" style="width: ${wMes}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        container.innerHTML = `<div class="space-y-4">${barRowsHtml}</div>`;
+      }
+
+      function renderReportsTab() {
+        const machFilter = document.getElementById("rep-machine").value;
+        const refDate = document.getElementById("rep-ref-date").value || getTodayDate();
+        const refMonth = document.getElementById("rep-ref-month").value || getMonthFromDateStr(refDate);
+
+        const targetMachines = machFilter === "ALL"
+          ? state.machines
+          : state.machines.filter((m) => m.id === machFilter);
+
+        const rows = targetMachines.map((m) => getMachineReportRow(m, refDate, refMonth));
+
+        const totValDia = rows.reduce((acc, r) => acc + r.dailyProduced, 0);
+        const totMetaDia = rows.reduce((acc, r) => acc + r.dailyGoal, 0);
+        const totValMes = rows.reduce((acc, r) => acc + r.monthlyProduced, 0);
+        const totMetaMes = rows.reduce((acc, r) => acc + r.monthlyGoal, 0);
+        const totOpMin = rows.reduce((acc, r) => acc + r.opMinutes, 0);
+        const totMaintMin = rows.reduce((acc, r) => acc + r.maintMinutes, 0);
+
+        const pctDia = totMetaDia > 0 ? (totValDia / totMetaDia) * 100 : 0;
+        const pctMes = totMetaMes > 0 ? (totValMes / totMetaMes) * 100 : 0;
+
+        const unitSuffix = rows.length === 1 ? ` ${rows[0].machine.unit}` : "";
+
+        document.getElementById("rep-card-val-dia").textContent = `${formatNum(totValDia)}${unitSuffix}`;
+        document.getElementById("rep-card-meta-dia").textContent = `Meta do dia: ${formatNum(totMetaDia)}${unitSuffix}`;
+        document.getElementById("rep-card-pct-dia").textContent = formatPct(pctDia);
+
+        document.getElementById("rep-card-val-mes").textContent = `${formatNum(totValMes)}${unitSuffix}`;
+        document.getElementById("rep-card-meta-mes").textContent = `Meta do mês: ${formatNum(totMetaMes)}${unitSuffix}`;
+        document.getElementById("rep-card-pct-mes").textContent = formatPct(pctMes);
+        document.getElementById("rep-card-times-sub").textContent = `Op.: ${formatMinutes(totOpMin)} • Manut.: ${formatMinutes(totMaintMin)}`;
+
+        document.getElementById("print-date-time").textContent = new Date().toLocaleString("pt-BR");
+        const scopeName = machFilter === "ALL" ? "Todas as Máquinas" : (getMachine(machFilter)?.name || "Máquina");
+        document.getElementById("print-scope-label").textContent = `${scopeName} • Dia: ${formatDateBr(refDate)} • Mês: ${refMonth}`;
+
+        const tbody = document.getElementById("rep-machines-tbody");
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-xs text-slate-400">Nenhuma máquina cadastrada para o relatório.</td></tr>';
+        } else {
+          tbody.innerHTML = rows.map((r) => `
+            <tr class="hover:bg-slate-50/80 transition tabular-nums">
+              <td class="py-3 px-4 font-semibold text-slate-900">
+                <span class="text-xs font-mono font-bold text-gm-red mr-1">${escapeHtml(r.machine.code)}</span>
+                ${escapeHtml(r.machine.name)}
+              </td>
+              <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatNum(r.dailyProduced)} ${escapeHtml(r.machine.unit)}</td>
+              <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${formatNum(r.dailyGoal)} ${escapeHtml(r.machine.unit)}</td>
+              <td class="py-3 px-4 text-right font-extrabold text-gm-red whitespace-nowrap">${formatPct(r.dailyPct)}</td>
+              <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatNum(r.monthlyProduced)} ${escapeHtml(r.machine.unit)}</td>
+              <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${formatNum(r.monthlyGoal)} ${escapeHtml(r.machine.unit)}</td>
+              <td class="py-3 px-4 text-right font-extrabold text-gm-orange whitespace-nowrap">${formatPct(r.monthlyPct)}</td>
+              <td class="py-3 px-4 text-right font-semibold text-gm-limeDark whitespace-nowrap">${escapeHtml(formatMinutes(r.opMinutes))}</td>
+              <td class="py-3 px-4 text-right font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(formatMinutes(r.maintMinutes))}</td>
+            </tr>
+          `).join("");
+        }
+
+        // Detalhamento por Cultivar e Tratamento no mês selecionado
+        const allowedMachineIds = new Set(targetMachines.map((m) => m.id));
+        const monthFilteredProds = state.productions.filter((p) =>
+          allowedMachineIds.has(p.machineId) && getMonthFromDateStr(p.startDt) === refMonth
+        );
+
+        const groupMap = new Map();
+        monthFilteredProds.forEach((p) => {
+          const m = getMachine(p.machineId);
+          const unit = m ? m.unit : "kg";
+          const key = `${p.cultivar}||${p.treatment}||${unit}`;
+          if (!groupMap.has(key)) {
+            groupMap.set(key, {
+              cultivar: p.cultivar,
+              treatment: p.treatment,
+              unit,
+              qty: 0,
+              mins: 0
+            });
+          }
+          const g = groupMap.get(key);
+          g.qty += Number(p.qty) || 0;
+          g.mins += Number(p.durationMinutes) || 0;
+        });
+
+        const cultTbody = document.getElementById("rep-cultivar-tbody");
+        const cultList = Array.from(groupMap.values());
+
+        if (cultList.length === 0) {
+          cultTbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-xs text-slate-400">Sem lançamentos de cultivares no mês selecionado.</td></tr>';
+        } else {
+          cultTbody.innerHTML = cultList.map((g) => `
+            <tr class="hover:bg-slate-50/80 transition tabular-nums">
+              <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(g.cultivar)}</td>
+              <td class="py-2.5 px-4">${getTreatmentBadge(g.treatment)}</td>
+              <td class="py-2.5 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatNum(g.qty)} ${escapeHtml(g.unit)}</td>
+              <td class="py-2.5 px-4 text-right font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(formatMinutes(g.mins))}</td>
+            </tr>
+          `).join("");
+        }
+
+        renderSvgChart(rows);
+      }
+
+      window.triggerPrintReport = function () {
+        renderReportsTab();
+        if (window.AndroidApp && window.__gmRefReport) { window.__gmRefReport(); } else { window.print(); }
+      };
+
+      // Exportação CSV
+      function downloadCsv(filename, headers, rows) {
+        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [headers.map(esc).join(";")];
+        rows.forEach((r) => lines.push(r.map(esc).join(";")));
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      window.exportReportCSV = function () {
+        const machFilter = document.getElementById("rep-machine").value;
+        const refDate = document.getElementById("rep-ref-date").value || getTodayDate();
+        const refMonth = document.getElementById("rep-ref-month").value || getMonthFromDateStr(refDate);
+        const targetMachines = machFilter === "ALL" ? state.machines : state.machines.filter((m) => m.id === machFilter);
+
+        if (targetMachines.length === 0) {
+          showToast("Nenhuma máquina para exportar.", "error");
+          return;
+        }
+
+        const headers = [
+          "Codigo",
+          "Maquina",
+          "Unidade",
+          "Prod_Diaria",
+          "Meta_Diaria",
+          "Pct_Prod_Diaria",
+          "Prod_Mensal",
+          "Meta_Mensal",
+          "Pct_Prod_Mensal",
+          "Tempo_Operacao",
+          "Tempo_Manutencao"
+        ];
+
+        const rows = targetMachines.map((m) => {
+          const r = getMachineReportRow(m, refDate, refMonth);
+          return [
+            m.code,
+            m.name,
+            m.unit,
+            r.dailyProduced,
+            r.dailyGoal,
+            r.dailyPct.toFixed(1),
+            r.monthlyProduced,
+            r.monthlyGoal,
+            r.monthlyPct.toFixed(1),
+            formatMinutes(r.opMinutes),
+            formatMinutes(r.maintMinutes)
+          ];
+        });
+
+        downloadCsv(`germibras_relatorio_produtividade_${refMonth}.csv`, headers, rows);
+        showToast("CSV exportado com sucesso!", "success");
+      };
+
+      window.exportAllCSV = function () {
+        if (state.productions.length === 0 && state.maintenances.length === 0) {
+          showToast("Não há lançamentos para exportar.", "error");
+          return;
+        }
+        const headers = ["Categoria", "Maquina", "Cultivar_ou_Tipo", "Tratamento_ou_Status", "Dia_ou_Inicio", "Termino", "Duracao", "Quantidade_ou_Obs"];
+        const rows = [];
+
+        state.productions.forEach((p) => {
+          const m = getMachine(p.machineId);
+          rows.push([
+            "Producao",
+            m ? `${m.code} - ${m.name}` : p.machineId,
+            p.cultivar,
+            p.treatment,
+            p.startDt,
+            p.endDt,
+            formatMinutes(p.durationMinutes),
+            `${p.qty} ${m ? m.unit : ""} | ${p.obs || ""}`
+          ]);
+        });
+
+        state.maintenances.forEach((mnt) => {
+          const m = getMachine(mnt.machineId);
+          rows.push([
+            "Manutencao",
+            m ? `${m.code} - ${m.name}` : mnt.machineId,
+            mnt.type,
+            mnt.status,
+            mnt.startDt,
+            mnt.endDt,
+            formatMinutes(mnt.durationMinutes),
+            mnt.obs
+          ]);
+        });
+
+        downloadCsv(`germibras_producao_manutencao_${getTodayDate()}.csv`, headers, rows);
+        showToast("CSV completo exportado!", "success");
+      };
+
+      // Logotipo Personalizado (Upload + localStorage)
+      function applyLogo(dataUrl) {
+        const svgBox = document.getElementById("logo-svg-box");
+        const customBox = document.getElementById("logo-custom-box");
+        const imgEl = document.getElementById("custom-logo-img");
+        const resetBtn = document.getElementById("btn-reset-logo");
+
+        if (dataUrl) {
+          imgEl.src = dataUrl;
+          svgBox.classList.add("hidden");
+          customBox.classList.remove("hidden");
+          customBox.classList.add("flex");
+          resetBtn.classList.remove("hidden");
+          resetBtn.classList.add("inline-flex");
+        } else {
+          imgEl.src = "";
+          svgBox.classList.remove("hidden");
+          customBox.classList.add("hidden");
+          customBox.classList.remove("flex");
+          resetBtn.classList.add("hidden");
+          resetBtn.classList.remove("inline-flex");
+        }
+      }
+
+      window.resetCustomLogo = function () {
+        try {
+          localStorage.removeItem(LOGO_KEY);
+        } catch (err) {
+          // ignora erro de storage
+        }
+        applyLogo("");
+        showToast("Logo padrão GERMIBRAS restaurada.");
+      };
+
+      document.getElementById("logo-upload-input").addEventListener("change", function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+          showToast("Selecione um arquivo de imagem válido.", "error");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+          const dataUrl = String(reader.result || "");
+          applyLogo(dataUrl);
+          try {
+            localStorage.setItem(LOGO_KEY, dataUrl);
+          } catch (err) {
+            showToast("Logo carregada na sessão atual.");
+          }
+          showToast("Logotipo personalizado salvo!", "success");
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      function refreshAll() {
+        syncSelects();
+        renderMachinesList();
+        renderCultivarsTab();
+        renderControls();
+        renderDaySummaryAndTable();
+        renderMaintenanceTab();
+        renderReportsTab();
+        updateProdCalcPreview();
+      }
+
+      // Inicialização
+      const today = getTodayDate();
+      const month = getCurrentMonth();
+
+      document.getElementById("day-summary-date").value = today;
+      document.getElementById("rep-ref-date").value = today;
+      document.getElementById("rep-ref-month").value = month;
+
+      try {
+        const savedLogo = localStorage.getItem(LOGO_KEY);
+        if (savedLogo) applyLogo(savedLogo);
+      } catch (err) {
+        // ignora erro de storage
+      }
+
+      loadState();
+      resetProdForm();
+      resetMaintForm();
+      refreshAll();
+    })();
+  </script>
+<script>window.addEventListener("load",function(){
+// ===== LOGIN LOCAL =====
+(function(){
+ if(window.__gmLogin)return;window.__gmLogin=true;
+ var AK='gm_auth_v1',SK='gm_session_v1';
+ function sha(t){try{var e=new TextEncoder().encode(t);return crypto.subtle.digest('SHA-256',e).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}catch(x){}
+  var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return Promise.resolve('f'+h)}
+ function getAuth(){try{return JSON.parse(localStorage.getItem(AK))}catch(e){return null}}
+ function logged(){return localStorage.getItem(SK)==='1'||sessionStorage.getItem(SK)==='1'}
+ window.__gmLogout=function(){localStorage.removeItem(SK);sessionStorage.removeItem(SK);location.reload()};
+ window.__gmChangePass=function(oldp,newp){var a=getAuth();return sha(a.salt+oldp).then(function(h){if(h!==a.hash)return false;var salt=String(Math.random()).slice(2);return sha(salt+newp).then(function(n){localStorage.setItem(AK,JSON.stringify({user:a.user,salt:salt,hash:n}));return true})})};
+ if(logged())return;
+ var a=getAuth();
+ var o=document.createElement('div');o.id='gm-login';
+ o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#f4f6f8;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Arial,sans-serif';
+ var I='width:100%;box-sizing:border-box;padding:11px;margin:4px 0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px';
+ o.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;box-shadow:0 8px 24px rgba(0,0,0,.12)"><div style="text-align:center;margin-bottom:12px"><div style="font-size:22px;font-weight:800;color:#c01c28">GERMIBRAS <span style="color:#ef6c00;font-size:15px">sementes</span></div><div style="font-size:12px;color:#64748b">PCP &amp; Manutenção de Máquinas</div></div>'
+ +'<div id="gml-title" style="font-weight:bold;margin-bottom:6px">'+(a?'Entrar':'Criar acesso')+'</div>'
+ +'<label style="font-size:12px;color:#475569">Usuário</label><input id="gml-user" autocomplete="username" style="'+I+'" value="'+(a?String(a.user).replace(/"/g,''):'')+'">'
+ +'<label style="font-size:12px;color:#475569">Senha</label><input id="gml-pass" type="password" autocomplete="current-password" style="'+I+'">'
+ +(a?'':'<label style="font-size:12px;color:#475569">Repita a senha</label><input id="gml-pass2" type="password" style="'+I+'">')
+ +'<label style="font-size:12px;color:#475569;display:flex;gap:6px;align-items:center;margin-bottom:10px"><input id="gml-keep" type="checkbox" checked> Manter conectado neste aparelho</label>'
+ +'<div id="gml-err" style="color:#c01c28;font-size:12px;min-height:16px;margin-bottom:6px"></div>'
+ +'<button id="gml-ok" style="width:100%;background:#c01c28;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:bold;font-size:15px">'+(a?'Entrar':'Criar e entrar')+'</button>'
+ +(a?'<button id="gml-forgot" style="width:100%;background:none;border:0;color:#64748b;font-size:12px;margin-top:10px;text-decoration:underline">Esqueci a senha</button>':'')
+ +'<div style="font-size:10px;color:#94a3b8;margin-top:10px;text-align:center">O login protege o acesso neste aparelho. Os dados ficam salvos no próprio celular.</div></div>';
+ (document.body||document.documentElement).appendChild(o);
+ function $g(i){return document.getElementById(i)}
+ function ok(){if($g('gml-keep').checked)localStorage.setItem(SK,'1');else sessionStorage.setItem(SK,'1');o.parentNode.removeChild(o)}
+ $g('gml-ok').addEventListener('click',function(){
+  var u=$g('gml-user').value.trim(),p=$g('gml-pass').value,e=$g('gml-err');e.textContent='';
+  if(!u||!p){e.textContent='Preencha usuário e senha.';return}
+  if(a){sha(a.salt+p).then(function(h){if(u===a.user&&h===a.hash)ok();else e.textContent='Usuário ou senha incorretos.'})}
+  else{if(p.length<4){e.textContent='A senha precisa de pelo menos 4 caracteres.';return}
+   if(p!==$g('gml-pass2').value){e.textContent='As senhas não conferem.';return}
+   var salt=String(Math.random()).slice(2);sha(salt+p).then(function(h){localStorage.setItem(AK,JSON.stringify({user:u,salt:salt,hash:h}));ok()})}
+ });
+ var f=$g('gml-forgot');if(f)f.addEventListener('click',function(){
+  if(confirm('Para recriar o acesso, TODOS os dados deste aplicativo serão apagados deste aparelho. Se tiver um backup exportado, depois você pode importá-lo. Continuar?')){
+   localStorage.clear();sessionStorage.clear();location.reload()}});
+})();
+(function(){
+if(window.__gmInjected)return;
+var nav=document.querySelector('nav[aria-label="Navegação por abas"]');
+var panelRef=document.getElementById('panel-relatorios');
+if(!nav||!panelRef)return;
+window.__gmInjected=true;
+var ACT="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-gm-red text-gm-red whitespace-nowrap transition";
+var OFF="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition";
+var btn=document.createElement('button');btn.type='button';btn.id='tab-btn-gerar';btn.className=OFF;btn.textContent='Gerar Relatório';
+nav.appendChild(btn);
+var panel=document.createElement('section');panel.id='panel-gerar';panel.className='hidden space-y-6 no-print';
+var sel='class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"';
+function fld(l,c){return '<div><label class="block text-xs font-semibold text-slate-700 mb-1">'+l+'</label>'+c+'</div>'}
+panel.innerHTML=''
++'<div class="bg-white rounded-xl p-5 border border-slate-200">'
++'<h2 class="text-base font-bold text-slate-900">Gerar Relatório de Produtividade e Manutenção</h2>'
++'<p class="text-xs text-slate-500 mt-0.5 mb-4">Escolha tipo, visão, período, máquina e cultivar. Depois gere o PDF e compartilhe.</p>'
++'<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">'
++fld('Tipo','<select id="gr-type" '+sel+'><option value="ambos">Produtividade + Manutenção</option><option value="prod">Somente Produtividade</option><option value="manut">Somente Manutenção</option></select>')
++fld('Visão','<select id="gr-view" '+sel+'><option value="ambos">Por máquina + por cultivar</option><option value="maq">Somente por máquina</option><option value="cult">Somente por cultivar</option><option value="pms">PMS e umidade (por máquina e produção)</option></select>')
++fld('Máquina','<select id="gr-machine" '+sel+'></select>')
++fld('Cultivar','<select id="gr-cult" '+sel+'></select>')
++fld('Lote (da cultivar)','<select id="gr-lot" '+sel+'></select>')
++fld('Data inicial','<input type="date" id="gr-from" '+sel+'>')
++fld('Data final','<input type="date" id="gr-to" '+sel+'>')
++fld('Dias úteis (seg–sex) — editável','<input type="number" min="1" step="1" id="gr-wd" '+sel+'>')
++'</div>'
++'<p id="gr-wd-hint" class="text-[11px] text-slate-500 mt-2"></p>'
++'<div class="flex flex-wrap gap-2 mt-3">'
++'<button type="button" id="gr-week" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300">Semana atual (seg–sex)</button>'
++'<button type="button" id="gr-month" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300">Mês atual</button>'
++'</div>'
++'<div class="flex flex-wrap gap-2 mt-4">'
++'<button type="button" id="gr-gen" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300">Visualizar</button>'
++'<button type="button" id="gr-pdf" class="px-4 py-2 rounded-lg text-xs font-bold bg-gm-red text-white">Gerar PDF e compartilhar</button>'
++'</div></div>'
++'<div id="gr-out" class="bg-white rounded-xl p-5 border border-slate-200 overflow-x-auto text-sm"><p class="text-xs text-slate-400">Toque em "Visualizar" ou "Gerar PDF e compartilhar".</p></div>';
+panelRef.parentNode.insertBefore(panel,panelRef.nextSibling);
+
+function $(i){return document.getElementById(i)}
+function load(){try{return JSON.parse(localStorage.getItem('germibras_pcp_manutencao_v1'))||{}}catch(e){return {}}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function num(v){return (Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}
+function mins(m){m=Math.round(Number(m)||0);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'min'}
+function br(d){return d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):''}
+function p2(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function today(){return iso(new Date())}
+function sum(a,k){return a.reduce(function(s,x){return s+(Number(x[k])||0)},0)}
+function srt(a,b){return (a.startDt||'')<(b.startDt||'')?-1:1}
+function wlist(from,to){var r=[],a=new Date(from+'T12:00:00'),b=new Date(to+'T12:00:00');for(var d=new Date(a);d<=b;d.setDate(d.getDate()+1)){var w=d.getDay();if(w!==0&&w!==6)r.push(iso(d))}return r}
+function wdays(from,to){return wlist(from,to).length}
+function cultNames(st){var o={};(st.cultivars||[]).forEach(function(c){o[c]=1});(st.productions||[]).forEach(function(p){if(p.cultivar)o[p.cultivar]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt-BR')})}
+
+function fill(){var st=load(),s=$('gr-machine'),c=$('gr-cult'),pm=s.value,pc=c.value;
+ s.innerHTML='<option value="ALL">Todas as máquinas</option>'+(st.machines||[]).map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.code)+' — '+esc(m.name)+'</option>'}).join('');
+ c.innerHTML='<option value="ALL">Todas as cultivares</option>'+cultNames(st).map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
+ if(pm)s.value=pm; if(pc)c.value=pc;}
+function fillLots(){var st=load(),cv=$('gr-cult').value,l=$('gr-lot'),prev=l.value,o={};(st.productions||[]).forEach(function(p){if(p.lot&&(cv==='ALL'||p.cultivar===cv))o[p.lot]=1});
+ l.innerHTML='<option value="ALL">Todos os lotes</option>'+Object.keys(o).sort().map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join('');if(prev&&o[prev])l.value=prev}
+function autoWd(){var f=$('gr-from').value,t=$('gr-to').value;if(f&&t&&f<=t){var l=wlist(f,t);$('gr-wd').value=l.length;
+ $('gr-wd-hint').textContent='Dias úteis contados no período: '+l.length+(l.length<=31?' ('+l.map(function(d){return d.slice(8,10)+'/'+d.slice(5,7)}).join(', ')+')':'')+'. Sábados e domingos ficam de fora. Você pode editar o número.';}
+ else $('gr-wd-hint').textContent=''}
+$('gr-cult').addEventListener('change',fillLots);
+function init(){var t=today();if(!$('gr-from').value)$('gr-from').value=t.slice(0,8)+'01';if(!$('gr-to').value)$('gr-to').value=t;fill();fillLots();if(!$('gr-wd').value)autoWd()}
+$('gr-from').onchange=autoWd;$('gr-to').onchange=autoWd;
+$('gr-week').onclick=function(){var d=new Date();var dow=d.getDay();var mon=new Date(d);mon.setDate(d.getDate()-(dow===0?6:dow-1));var fri=new Date(mon);fri.setDate(mon.getDate()+4);$('gr-from').value=iso(mon);$('gr-to').value=iso(fri);autoWd()};
+$('gr-month').onclick=function(){var d=new Date();var f=new Date(d.getFullYear(),d.getMonth(),1),l=new Date(d.getFullYear(),d.getMonth()+1,0);$('gr-from').value=iso(f);$('gr-to').value=iso(l);autoWd()};
+
+var TH='style="border:1px solid #cbd5e1;padding:5px 7px;background:#f1f5f9;text-align:left;font-size:12px"',TD='style="border:1px solid #cbd5e1;padding:5px 7px;font-size:12px"',TB='style="border:1px solid #cbd5e1;padding:5px 7px;font-size:12px;font-weight:bold;background:#fff7ed"';
+function H(t,c){return '<h2 style="font-size:16px;margin:12px 0 6px;color:'+(c||'#0f172a')+'">'+t+'</h2>'}
+
+function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
+ var ms=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid});
+ return ms.map(function(m){
+  var cg=m.cultGoals||{};
+  var ps=(st.productions||[]).filter(function(p){var d=(p.startDt||'').slice(0,10);return p.machineId===m.id&&d>=from&&d<=to&&(cult==='ALL'||p.cultivar===cult)&&(lot==='ALL'||p.lot===lot)}).sort(srt);
+  var mn=(st.maintenances||[]).filter(function(x){var d=x.day||(x.startDt||'').slice(0,10);return x.machineId===m.id&&d>=from&&d<=to}).sort(srt);
+  var q=sum(ps,'qty'),op=sum(ps,'durationMinutes'),mt=sum(mn,'durationMinutes');
+  var daily=cult==='ALL'?(Number(m.dailyGoal)||0):(Number(cg[cult])||0);
+  var goal=daily*wd;
+  var names={};cultNames(st).forEach(function(c){names[c]=1});
+  var cs=Object.keys(names).filter(function(c){return cult==='ALL'||c===cult}).map(function(c){
+   var cp=ps.filter(function(p){return p.cultivar===c});var cq=sum(cp,'qty');var dg=Number(cg[c])||0;var g=dg*wd;
+   return {name:c,q:cq,op:sum(cp,'durationMinutes'),dg:dg,goal:g,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
+  return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,daily:daily,goal:goal,pc:goal>0?q/goal*100:0,cs:cs};
+ });
+}
+
+function tblMachines(data,type,wd,title){
+ var h=H(title,'#c01c28')+'<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th>';
+ if(type!=='manut')h+='<th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th>';
+ if(type!=='prod')h+='<th '+TH+'>Manut.</th><th '+TH+'>Tempo parado</th>';
+ h+='</tr>';var u={};
+ data.forEach(function(d){var k=d.m.unit||'';u[k]=u[k]||{q:0,goal:0,op:0,mt:0,n:0};var t=u[k];t.q+=d.q;t.goal+=d.goal;t.op+=d.op;t.mt+=d.mt;t.n+=d.mn.length;
+  h+='<tr><td '+TD+'>'+esc(d.m.code)+' — '+esc(d.m.name)+'</td>';
+  if(type!=='manut')h+='<td '+TD+'>'+num(d.q)+' '+esc(d.m.unit)+'</td><td '+TD+'>'+num(d.daily)+'</td><td '+TD+'>'+num(d.goal)+'</td><td '+TD+'>'+num(d.pc)+'%</td><td '+TD+'>'+mins(d.op)+'</td>';
+  if(type!=='prod')h+='<td '+TD+'>'+d.mn.length+'</td><td '+TD+'>'+mins(d.mt)+'</td>';
+  h+='</tr>'});
+ Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL ('+esc(k||'geral')+')</td>';
+  if(type!=='manut')h+='<td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+num(t.goal)+'</td><td '+TB+'>'+num(t.goal>0?t.q/t.goal*100:0)+'%</td><td '+TB+'>'+mins(t.op)+'</td>';
+  if(type!=='prod')h+='<td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.mt)+'</td>';
+  h+='</tr>'});
+ return h+'</table>';
+}
+// agrega por cultivar -> {nome:{unit:{q,goal,op,n}}}
+function aggCult(data){var r={};data.forEach(function(d){d.cs.forEach(function(c){var k=d.m.unit||'';r[c.name]=r[c.name]||{};var t=r[c.name][k]=r[c.name][k]||{q:0,goal:0,op:0,n:0};t.q+=c.q;t.goal+=c.goal;t.op+=c.op;t.n+=c.n})});return r}
+function tblCultGeneral(data,wd,title){
+ var a=aggCult(data),names=Object.keys(a).sort(function(x,y){return x.localeCompare(y,'pt-BR')});
+ var h=H(title,'#c01c28');
+ if(!names.length)return h+'<p style="font-size:12px">Sem produção ou metas por cultivar no período.</p>';
+ h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Unid.</th><th '+TH+'>Produzido</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Lanç.</th><th '+TH+'>Operação</th></tr>';
+ var tot={};
+ names.forEach(function(n){Object.keys(a[n]).forEach(function(k){var t=a[n][k];tot[k]=tot[k]||{q:0,goal:0,op:0,n:0};tot[k].q+=t.q;tot[k].goal+=t.goal;tot[k].op+=t.op;tot[k].n+=t.n;
+  h+='<tr><td '+TD+'>'+esc(n)+'</td><td '+TD+'>'+esc(k)+'</td><td '+TD+'>'+num(t.q)+'</td><td '+TD+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TD+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TD+'>'+t.n+'</td><td '+TD+'>'+mins(t.op)+'</td></tr>'})});
+ Object.keys(tot).forEach(function(k){var t=tot[k];h+='<tr><td '+TB+'>TOTAL GERAL</td><td '+TB+'>'+esc(k)+'</td><td '+TB+'>'+num(t.q)+'</td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
+ return h+'</table><div style="font-size:10px;color:#64748b;margin-top:3px">Meta da cultivar = soma das metas diárias da cultivar em cada máquina × dias úteis.</div>';
+}
+
+function pageMachine(d,type,wd,pb){
+ var m=d.m,h='<div style="'+(pb?'page-break-before:always;':'')+'margin-top:14px"><h2 style="font-size:16px;margin:0 0 6px;color:#c01c28;border-bottom:2px solid #ef6c00;padding-bottom:3px">Relatório individual — '+esc(m.code)+' — '+esc(m.name)+'</h2>';
+ if(type!=='manut'){
+  h+='<div style="font-size:12px;margin-bottom:6px">Produzido: <b>'+num(d.q)+' '+esc(m.unit)+'</b> • Meta: '+wd+' dias úteis × '+num(d.daily)+' = <b>'+num(d.goal)+'</b> • Atingido: <b>'+num(d.pc)+'%</b> • Operação: '+mins(d.op)+'</div>';
+  if(d.cs.length){h+='<h3 style="font-size:13px;margin:8px 0 4px">Por cultivar</h3><table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
+   d.cs.forEach(function(c){h+='<tr><td '+TD+'>'+esc(c.name)+'</td><td '+TD+'>'+num(c.q)+' '+esc(m.unit)+'</td><td '+TD+'>'+(c.dg>0?num(c.dg):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.goal):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(c.op)+'</td></tr>'});
+   h+='<tr><td '+TB+'>Total '+esc(m.code)+'</td><td '+TB+'>'+num(d.q)+' '+esc(m.unit)+'</td><td '+TB+'>'+num(d.daily)+' (média)</td><td '+TB+'>'+num(d.goal)+'</td><td '+TB+'>'+num(d.pc)+'%</td><td '+TB+'>'+mins(d.op)+'</td></tr></table>';}
+  h+='<h3 style="font-size:13px;margin:8px 0 4px">Registros de produção ('+d.ps.length+')</h3>';
+  if(!d.ps.length)h+='<p style="font-size:12px">Nenhum registro no período.</p>';else{
+   h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Cultivar</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Situação</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';
+   d.ps.forEach(function(p){h+='<tr><td '+TD+'>'+br(p.startDt)+' '+esc((p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(p.cultivar)+'</td><td '+TD+'>'+esc(p.lot||'—')+'</td><td '+TD+'>'+esc(p.treatment)+'</td><td '+TD+'>'+esc(p.status||'Concluído')+'</td><td '+TD+'>'+num(p.qty)+' '+esc(m.unit)+'</td><td '+TD+'>'+mins(p.durationMinutes)+'</td><td '+TD+'>'+esc(p.obs||'—')+'</td></tr>'});
+   h+='</table>';}
+ }
+ if(type!=='prod'){
+  h+='<h3 style="font-size:13px;margin:10px 0 4px">Manutenção ('+d.mn.length+') • Parado: '+mins(d.mt)+' • Média: '+mins(d.mn.length?d.mt/d.mn.length:0)+'</h3>';
+  if(!d.mn.length)h+='<p style="font-size:12px">Nenhuma manutenção no período.</p>';else{
+   h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Data</th><th '+TH+'>Tipo</th><th '+TH+'>Status</th><th '+TH+'>Duração</th><th '+TH+'>Obs.</th></tr>';
+   d.mn.forEach(function(x){h+='<tr><td '+TD+'>'+br(x.day||x.startDt)+'</td><td '+TD+'>'+esc(x.type)+'</td><td '+TD+'>'+esc(x.status)+'</td><td '+TD+'>'+mins(x.durationMinutes)+'</td><td '+TD+'>'+esc(x.obs)+'</td></tr>'});
+   h+='</table>';}
+ }
+ return h+'</div>';
+}
+function pageCult(name,data,wd){
+ var h='<div style="page-break-before:always;margin-top:14px"><h2 style="font-size:16px;margin:0 0 6px;color:#c01c28;border-bottom:2px solid #8bc34a;padding-bottom:3px">Relatório individual da cultivar — '+esc(name)+'</h2>';
+ var rows=[],recs=[];
+ data.forEach(function(d){var c=d.cs.filter(function(x){return x.name===name})[0];if(c)rows.push({m:d.m,c:c});d.ps.forEach(function(p){if(p.cultivar===name)recs.push({p:p,m:d.m})})});
+ if(!rows.length){return h+'<p style="font-size:12px">Sem produção nem meta para esta cultivar no período.</p></div>'}
+ h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
+ var u={};
+ rows.forEach(function(r){var k=r.m.unit||'';u[k]=u[k]||{q:0,goal:0,op:0};u[k].q+=r.c.q;u[k].goal+=r.c.goal;u[k].op+=r.c.op;
+  h+='<tr><td '+TD+'>'+esc(r.m.code)+' — '+esc(r.m.name)+'</td><td '+TD+'>'+num(r.c.q)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+(r.c.dg>0?num(r.c.dg):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.goal):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(r.c.op)+'</td></tr>'});
+ Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL '+esc(name)+' ('+esc(k)+')</td><td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
+ h+='</table><h3 style="font-size:13px;margin:8px 0 4px">Registros ('+recs.length+')</h3>';
+ if(recs.length){recs.sort(function(a,b){return srt(a.p,b.p)});
+  h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Máquina</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';
+  recs.forEach(function(r){h+='<tr><td '+TD+'>'+br(r.p.startDt)+' '+esc((r.p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(r.m.code)+'</td><td '+TD+'>'+esc(r.p.lot||'—')+'</td><td '+TD+'>'+esc(r.p.treatment)+'</td><td '+TD+'>'+num(r.p.qty)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+mins(r.p.durationMinutes)+'</td><td '+TD+'>'+esc(r.p.obs||'—')+'</td></tr>'});
+  h+='</table>'}
+ return h+'</div>';
+}
+
+
+function avg(a){a=a.filter(function(x){return x!=null&&!isNaN(x)});return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
+function fx(v,d){return v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function dtb(s){return s?br(s)+' '+s.slice(11,16):''}
+function buildPms(data,from,to,cult,wd){
+ var h='';
+ var rows=[];
+ data.forEach(function(d){var cs=[];d.ps.forEach(function(p){(p.controls||[]).forEach(function(c){cs.push(c)})});
+  rows.push({m:d.m,np:d.ps.length,n:cs.length,pms:avg(cs.map(function(c){return c.pms})),um:avg(cs.map(function(c){return c.umid}))})});
+ h+=H('Resumo PMS e umidade por máquina','#c01c28')+'<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th><th '+TH+'>Produções</th><th '+TH+'>Leituras</th></tr>';
+ rows.forEach(function(r){h+='<tr><td '+TD+'>'+esc(r.m.code)+' — '+esc(r.m.name)+'</td><td '+TD+'>'+r.np+'</td><td '+TD+'>'+r.n+'</td></tr>'});
+ h+='</table>';
+ var any=false;
+ data.forEach(function(d){
+  if(!d.ps.length)return;
+  h+='<div style="page-break-before:always;margin-top:14px"><h2 style="font-size:16px;margin:0 0 6px;color:#c01c28;border-bottom:2px solid #ef6c00;padding-bottom:3px">'+esc(d.m.code)+' — '+esc(d.m.name)+' • Produções com PMS e umidade</h2>';
+  d.ps.forEach(function(p,i){any=true;var cs=(p.controls||[]).slice().sort(function(a,b){return a.dt<b.dt?-1:1});
+   h+='<div style="margin:12px 0 4px;font-size:13px;'+(i>0?'page-break-inside:avoid;':'')+'"><b>Produção '+(i+1)+': '+esc(p.cultivar)+'</b> • Lote '+esc(p.lot||'—')+' • '+esc(p.treatment)+' • '+esc(p.status||'Concluído')+' • '+dtb(p.startDt)+' → '+dtb(p.endDt)+' • '+num(p.qty)+' '+esc(d.m.unit)+(p.obs?' • Obs.: '+esc(p.obs):'')+'</div>';
+   if(!cs.length){h+='<p style="font-size:12px;margin:2px 0">Sem leituras de PMS/umidade nesta produção.</p>';return}
+   h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>#</th><th '+TH+'>Data e horário</th><th '+TH+'>PMS (g)</th><th '+TH+'>Umidade (%)</th></tr>';
+   cs.forEach(function(c,k){h+='<tr><td '+TD+'>'+(k+1)+'</td><td '+TD+'>'+dtb(c.dt)+'</td><td '+TD+'>'+fx(c.pms,2)+'</td><td '+TD+'>'+fx(c.umid,1)+'</td></tr>'});
+   h+='<tr><td '+TB+' colspan="2">Média ('+cs.length+' leituras)</td><td '+TB+'>'+fx(avg(cs.map(function(c){return c.pms})),2)+'</td><td '+TB+'>'+fx(avg(cs.map(function(c){return c.umid})),1)+'</td></tr></table>'});
+  h+='</div>'});
+ if(!any)h+='<p style="font-size:12px;margin-top:10px">Nenhuma produção no período.</p>';
+ return h;
+}
+function build(){
+ var st=load(),type=$('gr-type').value,view=$('gr-view').value,from=$('gr-from').value,to=$('gr-to').value,mid=$('gr-machine').value,cult=$('gr-cult').value;
+ if(!from||!to||from>to)return null;
+ var auto=wdays(from,to),wd=parseInt($('gr-wd').value,10);if(!(wd>0))wd=auto;
+ if(type==='manut')view='maq';
+ var pmsOnly=(view==='pms');
+ var lot=$('gr-lot').value||'ALL';var data=calc(st,from,to,mid,cult,wd,lot);
+ var titulo=type==='prod'?'Produtividade':type==='manut'?'Manutenção':'Produtividade e Manutenção';
+ var h='<div style="font-family:Arial,sans-serif;color:#0f172a"><h1 style="color:#c01c28;margin:0;font-size:20px">GERMIBRAS Sementes</h1><div style="font-size:12px;color:#475569;margin-bottom:10px">Relatório de '+titulo+' • Período: '+br(from)+' a '+br(to)+' • Dias úteis (seg–sex): <b>'+wd+'</b>'+(wd!==auto?' (ajustado manualmente; calendário: '+auto+')':'')+(cult!=='ALL'?' • Cultivar: <b>'+esc(cult)+'</b>':'')+(lot!=='ALL'?' • Lote: <b>'+esc(lot)+'</b>':'')+' • Gerado em '+new Date().toLocaleString('pt-BR')+'</div>';
+ if(pmsOnly){h+=buildPms(data,from,to,cult,wd);return h+'</div>'}
+ if(mid==='ALL'||view!=='cult')h+=tblMachines(data,type,wd,mid==='ALL'?'TOTAL — Todas as máquinas':'Resumo da máquina');
+ if(type!=='manut'&&view!=='maq')h+=tblCultGeneral(data,wd,'GERAL por cultivar'+(mid==='ALL'?' — todas as máquinas':''));
+ if(view!=='cult')data.forEach(function(d,i){h+=pageMachine(d,type,wd,true)});
+ if(view!=='maq'&&type!=='manut'){var a=aggCult(data);Object.keys(a).sort(function(x,y){return x.localeCompare(y,'pt-BR')}).forEach(function(n){if(cult==='ALL'||cult===n)h+=pageCult(n,data,wd)})}
+ if(!data.length)h+='<p style="font-size:12px">Nenhuma máquina cadastrada.</p>';
+ return h+'</div>';
+}
+
+function showErr(e){var m='Erro ao gerar o relatório: '+(e&&e.message?e.message:e);$('gr-out').innerHTML='<p class="text-xs text-red-600">'+esc(m)+'</p>';try{alert(m)}catch(x){}}
+function gen(){var h;try{h=build()}catch(e){showErr(e);return null}
+ var out=$('gr-out');
+ if(!h){out.innerHTML='<p class="text-xs text-red-600">Informe um período válido (data inicial até a final).</p>';try{alert('Informe um período válido (data inicial até a final).')}catch(x){}return null}
+ out.innerHTML=h;return h}
+function closePrev(){var o=document.getElementById('gr-overlay');if(o)o.parentNode.removeChild(o)}
+function preview(){var h=gen();if(!h)return;closePrev();
+ var o=document.createElement('div');o.id='gr-overlay';o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch';
+ o.innerHTML='<div style="position:sticky;top:0;background:#fff;border-bottom:1px solid #cbd5e1;padding:8px 12px;display:flex;gap:8px;align-items:center;z-index:2"><b style="flex:1;font-size:14px">Pré-visualização</b><button id="gr-ov-pdf" style="background:#c01c28;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:bold;font-size:12px">Gerar PDF</button><button id="gr-ov-close" style="background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:8px 12px;font-weight:bold;font-size:12px">Fechar</button></div><div style="padding:12px;overflow-x:auto">'+h+'</div>';
+ document.body.appendChild(o);
+ document.getElementById('gr-ov-close').addEventListener('click',closePrev);
+ document.getElementById('gr-ov-pdf').addEventListener('click',function(){sharePdf(h)});}
+function sharePdf(h){if(window.AndroidApp)AndroidApp.sharePdf(h,'Relatorio_Germibras_'+$('gr-from').value+'_a_'+$('gr-to').value);else{var w=window.open('','_blank');if(!w){alert('Permita pop-ups para gerar o PDF.');return}w.document.write('<html><head><meta charset="utf-8"><title>Relatorio</title></head><body>'+h+'</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}}
+$('gr-gen').addEventListener('click',preview);
+$('gr-pdf').addEventListener('click',function(){var h=gen();if(h)sharePdf(h)});
+
+// PDF da aba "Relatórios por Máquina"
+window.__gmRefReport=function(){
+ var st=load(),mid=$('rep-machine').value||'ALL',d=$('rep-ref-date').value||today(),mo=$('rep-ref-month').value||d.slice(0,7);
+ var last=new Date(+mo.slice(0,4),+mo.slice(5,7),0).getDate(),from=mo+'-01',to=mo+'-'+p2(last),wdm=wdays(from,to);
+ var day=calc(st,d,d,mid,'ALL',1),mon=calc(st,from,to,mid,'ALL',wdm);
+ var h='<div style="font-family:Arial,sans-serif;color:#0f172a"><h1 style="color:#c01c28;margin:0;font-size:20px">GERMIBRAS Sementes</h1><div style="font-size:12px;color:#475569;margin-bottom:10px">Relatório por máquina • Dia '+br(d)+' • Mês '+mo.slice(5,7)+'/'+mo.slice(0,4)+' ('+wdm+' dias úteis, seg–sex) • Gerado em '+new Date().toLocaleString('pt-BR')+'</div>';
+ h+=tblMachines(day,'prod',1,'Produtividade do dia — '+br(d)+' (meta = meta diária)');
+ h+=tblMachines(mon,'ambos',wdm,'Produtividade do mês — meta = meta diária × '+wdm+' dias úteis');
+ h+=tblCultGeneral(mon,wdm,'Por cultivar no mês');
+ mon.forEach(function(x){h+=pageMachine(x,'ambos',wdm,true)});
+ h+='</div>';
+ if(window.AndroidApp)AndroidApp.sharePdf(h,'Relatorio_Maquinas_'+mo);
+};
+
+btn.onclick=function(){
+ ['produtividade','cadastro','cultivares','manutencao','relatorios'].forEach(function(n){var p=$('panel-'+n),b=$('tab-btn-'+n);if(p)p.classList.add('hidden');if(b)b.className=OFF});
+ panel.classList.remove('hidden');btn.className=ACT;init();};
+var orig=window.switchTab;
+window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;return orig.apply(this,arguments)};
+})();
+
+// ===== ABA BACKUP =====
+(function(){
+ var nav=document.querySelector('nav[aria-label="Navegação por abas"]');var ref=document.getElementById('panel-gerar')||document.getElementById('panel-relatorios');
+ if(!nav||!ref||document.getElementById('tab-btn-backup'))return;
+ var ACT="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-gm-red text-gm-red whitespace-nowrap transition";
+ var OFF="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition";
+ var KEY='germibras_pcp_manutencao_v1';
+ function $(i){return document.getElementById(i)}
+ var btn=document.createElement('button');btn.type='button';btn.id='tab-btn-backup';btn.className=OFF;btn.textContent='Backup & Acesso';nav.appendChild(btn);
+ var p=document.createElement('section');p.id='panel-backup';p.className='hidden space-y-6 no-print';
+ var inp='class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"';
+ p.innerHTML=''
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Exportar dados</h2>'
+ +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Gera um arquivo de backup com máquinas, metas, cultivares, produções (com lote, PMS e umidade) e manutenções. Guarde no WhatsApp, e-mail ou Drive.</p>'
+ +'<button type="button" id="bk-export" class="px-4 py-2 rounded-lg text-xs font-bold bg-gm-red text-white">Exportar backup</button><div id="bk-sum" class="text-xs text-slate-600 mt-3"></div></div>'
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Importar dados</h2>'
+ +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Escolha um arquivo de backup gerado por este aplicativo.</p>'
+ +'<label class="block text-xs font-semibold text-slate-700 mb-1">Modo</label><select id="bk-mode" '+inp+'><option value="merge">Mesclar: adiciona o que ainda não existe</option><option value="replace">Substituir tudo pelo conteúdo do arquivo</option></select>'
+ +'<input type="file" id="bk-file" accept=".json,application/json,text/plain,*/*" class="block w-full text-xs mt-3">'
+ +'<div id="bk-msg" class="text-xs mt-3"></div></div>'
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Acesso</h2>'
+ +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Troque a senha ou saia da conta neste aparelho.</p>'
+ +'<div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input type="password" id="ps-old" placeholder="Senha atual" '+inp+'><input type="password" id="ps-new" placeholder="Nova senha (mín. 4)" '+inp+'></div>'
+ +'<div class="flex gap-2 mt-3"><button type="button" id="ps-save" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300">Trocar senha</button><button type="button" id="ps-out" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-red-700 border border-red-200">Sair da conta</button></div><div id="ps-msg" class="text-xs mt-2"></div></div>';
+ ref.parentNode.insertBefore(p,ref.nextSibling);
+ function st(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+ function sum(){var s=st();$('bk-sum').textContent='Dados atuais: '+(s.machines||[]).length+' máquina(s), '+(s.cultivars||[]).length+' cultivar(es), '+(s.productions||[]).length+' produção(ões), '+(s.maintenances||[]).length+' manutenção(ões).'}
+ function msg(id,t,ok){var e=$(id);e.textContent=t;e.style.color=ok?'#15803d':'#c01c28'}
+ $('bk-export').addEventListener('click',function(){
+  var s=st();var d=new Date();var pad=function(n){return String(n).padStart(2,'0')};
+  var name='Backup_Germibras_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.json';
+  var pack={app:'germibras-pcp',version:1,exportedAt:d.toISOString(),data:s};
+  if(window.AndroidApp&&AndroidApp.shareFile)AndroidApp.shareFile(name,'application/json',JSON.stringify(pack));else{var bl=new Blob([JSON.stringify(pack)],{type:'application/json'});var u=URL.createObjectURL(bl);var l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();setTimeout(function(){URL.revokeObjectURL(u)},1000)}});
+ function uniqBy(a,k){var o={};a.forEach(function(x){o[x[k]]=x});return Object.keys(o).map(function(i){return o[i]})}
+ $('bk-file').addEventListener('change',function(ev){
+  var f=ev.target.files&&ev.target.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){
+   try{var pk=JSON.parse(r.result);var d=pk&&pk.data?pk.data:pk;
+    if(!d||!Array.isArray(d.machines))throw new Error('Arquivo não é um backup válido.');
+    var mode=$('bk-mode').value;
+    if(mode==='replace'&&!confirm('Substituir TODOS os dados atuais pelos do arquivo?')){return}
+    var cur=st();var out;
+    if(mode==='replace'){out={cultivars:d.cultivars||[],machines:d.machines||[],productions:d.productions||[],maintenances:d.maintenances||[]}}
+    else{
+     var ids={};(cur.machines||[]).forEach(function(m){ids[m.id]=1});
+     var cv={};(cur.cultivars||[]).concat(d.cultivars||[]).forEach(function(c){cv[c]=1});
+     out={cultivars:Object.keys(cv),
+      machines:(cur.machines||[]).concat((d.machines||[]).filter(function(m){return !ids[m.id]})),
+      productions:uniqBy((d.productions||[]).concat(cur.productions||[]),'id'),
+      maintenances:uniqBy((d.maintenances||[]).concat(cur.maintenances||[]),'id')};
+    }
+    localStorage.setItem(KEY,JSON.stringify(out));
+    msg('bk-msg','Importado com sucesso: '+out.machines.length+' máquina(s), '+out.productions.length+' produção(ões), '+out.maintenances.length+' manutenção(ões). Recarregando...',true);
+    setTimeout(function(){location.reload()},1200);
+   }catch(e){msg('bk-msg','Erro: '+e.message,false)}};
+  r.readAsText(f)});
+ $('ps-save').addEventListener('click',function(){var o=$('ps-old').value,n=$('ps-new').value;if(n.length<4){msg('ps-msg','A nova senha precisa de pelo menos 4 caracteres.',false);return}
+  window.__gmChangePass(o,n).then(function(ok){if(ok){msg('ps-msg','Senha alterada.',true);$('ps-old').value='';$('ps-new').value=''}else msg('ps-msg','Senha atual incorreta.',false)})});
+ $('ps-out').addEventListener('click',function(){window.__gmLogout()});
+ btn.addEventListener('click',function(){
+  ['produtividade','cadastro','cultivares','manutencao','relatorios','gerar'].forEach(function(n){var q=$('panel-'+n),b=$('tab-btn-'+n);if(q)q.classList.add('hidden');if(b)b.className=OFF});
+  p.classList.remove('hidden');btn.className=ACT;sum()});
+ var orig=window.switchTab;window.switchTab=function(n){p.classList.add('hidden');btn.className=OFF;return orig.apply(this,arguments)};
+ var gb=$('tab-btn-gerar');if(gb)gb.addEventListener('click',function(){p.classList.add('hidden');btn.className=OFF});
+})();
+});</script>
+</body>
+</html>

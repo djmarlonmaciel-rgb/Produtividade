@@ -1601,6 +1601,69 @@
         return Number.isFinite(hours) && hours > 0 ? Math.round(hours * 60) : 0;
       }
 
+      // Split a finished production's quantity across dates in proportion to
+      // valid working minutes on each date. Daily targets are prorated against
+      // the standard 8-hour (480-minute) workday.
+      function productionDayContributions(prod) {
+        const qty = Math.max(0, Number(prod.qty) || 0);
+        const startText = prod.startDt || "";
+        if (!startText) return {};
+        const startDate = startText.slice(0, 10);
+        if ((prod.status || "Concluído") !== "Concluído" || !prod.endDt) {
+          return { [startDate]: { qty, minutes: 480 } };
+        }
+        const start = new Date(prod.startDt), end = new Date(prod.endDt);
+        if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return { [startDate]: { qty, minutes: 0 } };
+        const lunch = Math.max(0, Number(prod.lunchMinutes ?? 90) || 0);
+        const byDay = {};
+        const cursor = new Date(start); cursor.setHours(0,0,0,0);
+        const last = new Date(end); last.setHours(0,0,0,0);
+        while (cursor <= last) {
+          const day = `${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,"0")}-${String(cursor.getDate()).padStart(2,"0")}`;
+          const dow = cursor.getDay(); let minutes = 0;
+          if (dow >= 1 && dow <= 5) {
+            const shiftStart = new Date(cursor).setHours(7,30,0,0), shiftEnd = new Date(cursor).setHours(17,30,0,0);
+            const overlap = Math.max(0, Math.min(end.getTime(),shiftEnd)-Math.max(start.getTime(),shiftStart))/60000;
+            minutes = Math.min(480,Math.max(0,overlap-lunch));
+          } else if (dow === 6 && prod.countSaturday && prod.saturdayStart && prod.saturdayEnd) {
+            const [sh,sm]=prod.saturdayStart.split(":").map(Number),[eh,em]=prod.saturdayEnd.split(":").map(Number);
+            minutes=Math.min(480,Math.max(0,eh*60+em-sh*60-sm-(Number(prod.saturdayLunchMinutes)||0)));
+          } else if (dow === 0 && prod.countSunday && prod.sundayStart && prod.sundayEnd) {
+            const [sh,sm]=prod.sundayStart.split(":").map(Number),[eh,em]=prod.sundayEnd.split(":").map(Number);
+            minutes=Math.min(480,Math.max(0,eh*60+em-sh*60-sm-(Number(prod.sundayLunchMinutes)||0)));
+          }
+          byDay[day] = minutes;
+          cursor.setDate(cursor.getDate()+1);
+        }
+        const totalMinutes = Object.values(byDay).reduce((a,b)=>a+b,0);
+        if (totalMinutes <= 0) return { [startDate]: { qty, minutes: 0 } };
+        const days = Object.keys(byDay);
+        const overtime = Math.max(0, Number(prod.overtimeMinutes)||0);
+        if (overtime && days.length) byDay[days[days.length-1]] += overtime;
+        const weightedMinutes = Object.values(byDay).reduce((a,b)=>a+b,0);
+        const result = {};
+        days.forEach(day => {
+          result[day] = { qty: qty * byDay[day] / weightedMinutes, minutes: byDay[day] };
+        });
+        return result;
+      }
+
+      function getMachineDayMeta(machineId, day, extraProd, excludeId) {
+        let produced = 0, minutes = 0;
+        const items = (state.productions || []).filter(p => p.machineId === machineId && (!excludeId || p.id !== excludeId));
+        if (extraProd) items.push(extraProd);
+        items.forEach(p => {
+          const contribution = productionDayContributions(p)[day];
+          if (contribution) { produced += contribution.qty; minutes += contribution.minutes; }
+        });
+        return { produced, minutes: Math.min(480, minutes) };
+      }
+
+      function proratedDailyGoal(machine, workedMinutes) {
+        const fullGoal = Math.max(0, Number(machine.dailyGoal)||0);
+        return fullGoal * Math.min(480, Math.max(0, workedMinutes)) / 480;
+      }
+
       function getProdWeekendOptions() {
         const saturday = document.getElementById("prod-count-saturday");
         const sunday = document.getElementById("prod-count-sunday");
@@ -1756,13 +1819,14 @@
           return;
         }
         const dayStr = startVal ? startVal.slice(0, 10) : (document.getElementById("day-summary-date").value || getTodayDate());
-        const sameDayOther = state.productions
-          .filter((p) => p.machineId === m.id && p.id !== editId && p.startDt && p.startDt.slice(0, 10) === dayStr)
-          .reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-
-        const totalDiaComNovo = sameDayOther + qty;
-        const pct = m.dailyGoal > 0 ? (totalDiaComNovo / m.dailyGoal) * 100 : 0;
-        goalBox.textContent = `Meta: ${formatNum(m.dailyGoal)} ${m.unit} • ${formatPct(pct)}`;
+        const currentMeta = getMachineDayMeta(m.id, dayStr, {
+          id: editId || "preview", machineId: m.id, qty, startDt: startVal, endDt: endVal,
+          status: document.getElementById("prod-status").value, lunchMinutes: getLunchMin(),
+          overtimeMinutes: getProdOvertimeMinutes(), ...getProdWeekendOptions()
+        }, editId);
+        const goal = proratedDailyGoal(m, currentMeta.minutes) || Number(m.dailyGoal) || 0;
+        const pct = goal > 0 ? (currentMeta.produced / goal) * 100 : 0;
+        goalBox.textContent = `Meta (8h): ${formatNum(goal)} ${m.unit} • ${formatPct(pct)}`;
       };
 
       function resetProdForm() {
@@ -2028,11 +2092,9 @@
         const selM = (document.getElementById("day-summary-machine") || {}).value || "ALL";
         const scopeMs = selM === "ALL" ? state.machines : state.machines.filter((m) => m.id === selM);
         const rows = scopeMs.map((m) => {
-          const produced = state.productions
-            .filter((p) => p.machineId === m.id && p.startDt && p.startDt.slice(0, 10) === dayStr)
-            .reduce((a, p) => a + (Number(p.qty) || 0), 0);
-          const goal = Number(m.dailyGoal) || 0;
-          return { m: m, produced: produced, goal: goal, pct: goal > 0 ? (produced / goal) * 100 : 0 };
+          const meta = getMachineDayMeta(m.id, dayStr);
+          const goal = proratedDailyGoal(m, meta.minutes) || (meta.produced === 0 ? (Number(m.dailyGoal)||0) : 0);
+          return { m: m, produced: meta.produced, goal: goal, pct: goal > 0 ? (meta.produced / goal) * 100 : 0 };
         });
         const byUnit = {};
         rows.forEach((r) => {
@@ -2075,12 +2137,9 @@
           ? state.machines
           : state.machines.filter((m) => m.id === machSummaryFilter);
 
-        const dayProds = state.productions.filter((p) =>
-          p.startDt && p.startDt.slice(0, 10) === dayStr && (machSummaryFilter === "ALL" || p.machineId === machSummaryFilter)
-        );
-
-        const dayProduced = dayProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-        const dayGoal = machinesScope.reduce((acc, m) => acc + (Number(m.dailyGoal) || 0), 0);
+        const dayMetas = machinesScope.map(m => ({ machine: m, ...getMachineDayMeta(m.id, dayStr) }));
+        const dayProduced = dayMetas.reduce((acc, x) => acc + x.produced, 0);
+        const dayGoal = dayMetas.reduce((acc, x) => acc + (proratedDailyGoal(x.machine, x.minutes) || (x.produced === 0 ? (Number(x.machine.dailyGoal)||0) : 0)), 0);
         const pct = dayGoal > 0 ? (dayProduced / dayGoal) * 100 : 0;
         const barWidth = Math.min(100, Math.max(0, pct));
 
@@ -2142,10 +2201,9 @@
           const mLabel = m ? `${m.code} — ${m.name}` : "Máquina removida";
           const unit = m ? m.unit : "";
           const pDay = p.startDt ? p.startDt.slice(0, 10) : "";
-          const sameDaySum = state.productions
-            .filter((x) => x.machineId === p.machineId && x.startDt && x.startDt.slice(0, 10) === pDay)
-            .reduce((acc, x) => acc + (Number(x.qty) || 0), 0);
-          const pctItem = m && m.dailyGoal > 0 ? (sameDaySum / m.dailyGoal) * 100 : 0;
+          const dayMeta = m ? getMachineDayMeta(m.id, pDay) : { produced: 0, minutes: 0 };
+          const itemGoal = m ? (proratedDailyGoal(m, dayMeta.minutes) || Number(m.dailyGoal)||0) : 0;
+          const pctItem = itemGoal > 0 ? (dayMeta.produced / itemGoal) * 100 : 0;
 
           return `
             <tr class="hover:bg-slate-50/80 transition">

@@ -92,7 +92,7 @@
       }
     }
   </style>
-<style>#save-badge,#btn-reset-logo,header label:has(#logo-upload-input),header button[onclick*="exportAllCSV"],header button[onclick*="restoreSampleData"],header button[onclick*="clearAllData"]{display:none !important}@media (max-width:640px){select,input[type=date],input[type=month],input[type=number]{max-width:100% !important}#day-summary-machine,#day-summary-date{width:100% !important;font-size:12px !important;padding:4px 8px !important}}#day-summary-machine{max-width:100%;text-overflow:ellipsis}</style></head>
+<style>#logo-svg-box,#logo-custom-box{display:none!important}#header-app-title{display:block!important;margin-left:0!important}#save-badge,#btn-reset-logo,header label:has(#logo-upload-input),header button[onclick*="exportAllCSV"],header button[onclick*="restoreSampleData"],header button[onclick*="clearAllData"]{display:none !important}@media (max-width:640px){select,input[type=date],input[type=month],input[type=number]{max-width:100% !important}#day-summary-machine,#day-summary-date{width:100% !important;font-size:12px !important;padding:4px 8px !important}}#day-summary-machine{max-width:100%;text-overflow:ellipsis}</style></head>
 <body class="min-h-screen flex flex-col bg-[#f4f6f8] text-slate-900 antialiased">
 
   <!-- Notificações Toast (substitui alert/confirm nativos) -->
@@ -365,7 +365,22 @@
             <div>
               <label for="prod-lunch" class="block text-xs font-semibold text-slate-700 mb-1">Almoço (min) — padrão 90</label>
               <input type="number" id="prod-lunch" min="0" step="5" value="90" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
-              <p class="text-[10px] text-slate-500 mt-0.5">Descontado por dia útil; sábados e domingos não entram. Use 0 sem pausa.</p>
+              <label for="prod-overtime-hours" class="block text-xs font-semibold text-slate-700 mt-2 mb-1">Hora extra (horas)</label>
+              <input type="number" id="prod-overtime-hours" min="0" step="0.25" value="0" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+              <p class="text-[10px] text-slate-500 mt-0.5">Somada à duração calculada (ex.: 1,5 = 1h30).</p>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-700">
+                <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="prod-count-saturday" onchange="updateWeekendTimeFields(); updateProdCalcPreview()" class="rounded border-slate-300 text-gm-orange focus:ring-gm-orange" /> Contar sábado</label>
+                <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="prod-count-sunday" onchange="updateWeekendTimeFields(); updateProdCalcPreview()" class="rounded border-slate-300 text-gm-orange focus:ring-gm-orange" /> Contar domingo</label>
+              </div>
+              <div id="prod-saturday-hours" class="hidden mt-2 rounded border border-slate-200 p-2">
+                <span class="block text-[10px] font-bold text-slate-700 mb-1">Horário de sábado</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] text-slate-600">Início<input type="time" id="prod-saturday-start" onchange="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label><label class="text-[10px] text-slate-600">Almoço (min)<input type="number" id="prod-saturday-lunch" min="0" step="5" value="0" oninput="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label><label class="text-[10px] text-slate-600">Fim<input type="time" id="prod-saturday-end" onchange="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label></div>
+              </div>
+              <div id="prod-sunday-hours" class="hidden mt-2 rounded border border-slate-200 p-2">
+                <span class="block text-[10px] font-bold text-slate-700 mb-1">Horário de domingo</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] text-slate-600">Início<input type="time" id="prod-sunday-start" onchange="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label><label class="text-[10px] text-slate-600">Almoço (min)<input type="number" id="prod-sunday-lunch" min="0" step="5" value="0" oninput="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label><label class="text-[10px] text-slate-600">Fim<input type="time" id="prod-sunday-end" onchange="updateProdCalcPreview()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded" /></label></div>
+              </div>
+              <p class="text-[10px] text-slate-500 mt-0.5">Sábado/domingo marcado: as horas informadas são somadas às dos dias úteis. Limite de 8 horas por dia, menos o almoço.</p>
             </div>
 
             <div>
@@ -1570,7 +1585,40 @@
         return Number.isFinite(v) && v >= 0 ? v : 0;
       }
 
-      function netProdMinutes(startDt, endDt, lunchOverride) {
+      function getProdOvertimeMinutes() {
+        const el = document.getElementById("prod-overtime-hours");
+        const hours = el ? Number(el.value) : 0;
+        return Number.isFinite(hours) && hours > 0 ? Math.round(hours * 60) : 0;
+      }
+
+      function getProdWeekendOptions() {
+        const saturday = document.getElementById("prod-count-saturday");
+        const sunday = document.getElementById("prod-count-sunday");
+        return {
+          countSaturday: !!(saturday && saturday.checked),
+          countSunday: !!(sunday && sunday.checked),
+          saturdayStart: document.getElementById("prod-saturday-start")?.value || "",
+          saturdayEnd: document.getElementById("prod-saturday-end")?.value || "",
+          saturdayLunchMinutes: Math.max(0, Number(document.getElementById("prod-saturday-lunch")?.value) || 0),
+          sundayStart: document.getElementById("prod-sunday-start")?.value || "",
+          sundayEnd: document.getElementById("prod-sunday-end")?.value || "",
+          sundayLunchMinutes: Math.max(0, Number(document.getElementById("prod-sunday-lunch")?.value) || 0)
+        };
+      }
+
+      window.updateWeekendTimeFields = function () {
+        const opts = getProdWeekendOptions();
+        [
+          ["prod-saturday-hours", "prod-saturday-start", "prod-saturday-end", opts.countSaturday],
+          ["prod-sunday-hours", "prod-sunday-start", "prod-sunday-end", opts.countSunday]
+        ].forEach(([boxId, startId, endId, active]) => {
+          document.getElementById(boxId).classList.toggle("hidden", !active);
+          document.getElementById(startId).required = active;
+          document.getElementById(endId).required = active;
+        });
+      };
+
+      function netProdMinutes(startDt, endDt, lunchOverride, weekendOverride) {
         if (!startDt || !endDt) return null;
         const start = new Date(startDt), end = new Date(endDt);
         if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
@@ -1578,24 +1626,45 @@
         const lunch = Number.isFinite(Number(lunchOverride))
           ? Math.max(0, Number(lunchOverride))
           : getLunchMin();
+        const weekend = weekendOverride || getProdWeekendOptions();
+        if (weekend.countSaturday && (!weekend.saturdayStart || !weekend.saturdayEnd || weekend.saturdayEnd <= weekend.saturdayStart)) return -2;
+        if (weekend.countSunday && (!weekend.sundayStart || !weekend.sundayEnd || weekend.sundayEnd <= weekend.sundayStart)) return -2;
         let cursor = new Date(start);
         cursor.setHours(0, 0, 0, 0);
-        let totalMinutes = 0, workdays = 0;
-        while (cursor < end) {
+        const lastDay = new Date(end);
+        lastDay.setHours(0, 0, 0, 0);
+        let weekdayMinutes = 0, weekendMinutes = 0;
+        const MAX_WORKDAY_MINUTES = 8 * 60;
+        while (cursor <= lastDay) {
           const nextDay = new Date(cursor);
           nextDay.setDate(nextDay.getDate() + 1);
           const weekday = cursor.getDay();
+          let dayMinutes = 0;
           if (weekday >= 1 && weekday <= 5) {
             const segmentStart = Math.max(start.getTime(), cursor.getTime());
             const segmentEnd = Math.min(end.getTime(), nextDay.getTime());
-            if (segmentEnd > segmentStart) {
-              totalMinutes += (segmentEnd - segmentStart) / 60000;
-              workdays++;
-            }
+            if (segmentEnd > segmentStart) dayMinutes = (segmentEnd - segmentStart) / 60000;
+          } else if ((weekday === 6 && weekend.countSaturday) || (weekday === 0 && weekend.countSunday)) {
+            const isSaturday = weekday === 6;
+            const from = isSaturday ? weekend.saturdayStart : weekend.sundayStart;
+            const to = isSaturday ? weekend.saturdayEnd : weekend.sundayEnd;
+            const [sh, sm] = from.split(":").map(Number), [eh, em] = to.split(":").map(Number);
+            // The separately-entered weekend shift is added for that calendar
+            // date, limited to the same 8-hour daily work cap.
+            dayMinutes = (eh * 60 + em) - (sh * 60 + sm);
+          }
+          if (dayMinutes > 0) {
+            // Lunch is deducted for each counted day, then at most 8 working
+            // hours are credited for that date. Keep weekend hours separate
+            // so they are explicitly added to the weekday duration below.
+            const dayLunch = weekday === 6 ? weekend.saturdayLunchMinutes : weekday === 0 ? weekend.sundayLunchMinutes : lunch;
+            const credited = Math.min(MAX_WORKDAY_MINUTES, Math.max(0, dayMinutes - (Number(dayLunch) || 0)));
+            if (weekday >= 1 && weekday <= 5) weekdayMinutes += credited;
+            else weekendMinutes += credited;
           }
           cursor = nextDay;
         }
-        return Math.max(0, Math.round(totalMinutes - lunch * workdays));
+        return Math.max(0, Math.round(weekdayMinutes + weekendMinutes));
       }
 
       function migrateProductionBusinessDurations() {
@@ -1603,7 +1672,17 @@
         (state.productions || []).forEach((p) => {
           if (!p.startDt || !p.endDt) return;
           const lunch = p.lunchMinutes === undefined ? 0 : Math.max(0, Number(p.lunchMinutes) || 0);
-          const duration = netProdMinutes(p.startDt, p.endDt, lunch);
+          if (p.countSaturday === true && (!p.saturdayStart || !p.saturdayEnd)) { p.countSaturday = false; changed = true; }
+          if (p.countSunday === true && (!p.sundayStart || !p.sundayEnd)) { p.countSunday = false; changed = true; }
+          const baseDuration = netProdMinutes(p.startDt, p.endDt, lunch, {
+            countSaturday: p.countSaturday === true, countSunday: p.countSunday === true,
+            saturdayStart: p.saturdayStart || "", saturdayEnd: p.saturdayEnd || "",
+            saturdayLunchMinutes: Math.max(0, Number(p.saturdayLunchMinutes) || 0),
+            sundayStart: p.sundayStart || "", sundayEnd: p.sundayEnd || "",
+            sundayLunchMinutes: Math.max(0, Number(p.sundayLunchMinutes) || 0)
+          });
+          const extra = Math.max(0, Number(p.overtimeMinutes) || 0);
+          const duration = baseDuration === null || baseDuration < 0 ? baseDuration : baseDuration + extra;
           if (duration !== null && duration >= 0 && Number(p.durationMinutes) !== duration) {
             p.durationMinutes = duration;
             changed = true;
@@ -1619,9 +1698,13 @@
         const m = getMachine(document.getElementById("prod-machine").value);
         const editId = document.getElementById("prod-edit-id").value;
 
-        const diff = netProdMinutes(startVal, endVal);
+        const baseDiff = netProdMinutes(startVal, endVal);
+        const diff = baseDiff === null || baseDiff < 0 ? baseDiff : baseDiff + getProdOvertimeMinutes();
         const durBox = document.getElementById("prod-duration-box");
-        if (diff === null) {
+        if (diff === -2) {
+          durBox.textContent = "Informe início e fim do dia marcado";
+          durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg";
+        } else if (diff === null) {
           durBox.textContent = "0h 00min";
           durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg";
         } else if (diff < 0) {
@@ -1665,6 +1748,13 @@
         prodControls = [];
         renderControls();
         document.getElementById("prod-lunch").value = 90;
+        document.getElementById("prod-overtime-hours").value = 0;
+        document.getElementById("prod-count-saturday").checked = false;
+        document.getElementById("prod-count-sunday").checked = false;
+        ["prod-saturday-start", "prod-saturday-end", "prod-sunday-start", "prod-sunday-end"].forEach(id => { document.getElementById(id).value = ""; });
+        document.getElementById("prod-saturday-lunch").value = 0;
+        document.getElementById("prod-sunday-lunch").value = 0;
+        updateWeekendTimeFields();
         document.getElementById("prod-treatment").value = "Revestida / Grafitada";
         document.getElementById("prod-qty").value = "";
         document.getElementById("prod-start").value = `${dayStr}T07:00`;
@@ -1698,6 +1788,16 @@
         prodControls = (rec.controls || []).map((c) => ({ dt: c.dt, pms: c.pms == null ? "" : c.pms, umid: c.umid == null ? "" : c.umid }));
         renderControls();
         document.getElementById("prod-lunch").value = Number(rec.lunchMinutes) >= 0 && rec.lunchMinutes !== undefined ? rec.lunchMinutes : 0;
+        document.getElementById("prod-overtime-hours").value = (Number(rec.overtimeMinutes) || 0) / 60;
+        document.getElementById("prod-count-saturday").checked = rec.countSaturday === true;
+        document.getElementById("prod-count-sunday").checked = rec.countSunday === true;
+        document.getElementById("prod-saturday-start").value = rec.saturdayStart || "";
+        document.getElementById("prod-saturday-end").value = rec.saturdayEnd || "";
+        document.getElementById("prod-saturday-lunch").value = Number(rec.saturdayLunchMinutes) || 0;
+        document.getElementById("prod-sunday-start").value = rec.sundayStart || "";
+        document.getElementById("prod-sunday-end").value = rec.sundayEnd || "";
+        document.getElementById("prod-sunday-lunch").value = Number(rec.sundayLunchMinutes) || 0;
+        updateWeekendTimeFields();
         document.getElementById("prod-treatment").value = rec.treatment;
         document.getElementById("prod-qty").value = rec.qty;
         document.getElementById("prod-start").value = rec.startDt;
@@ -1750,7 +1850,14 @@
         }
 
         const lunchMinutes = getLunchMin();
-        const durationMinutes = netProdMinutes(startDt, endDt);
+        const weekendOptions = getProdWeekendOptions();
+        const overtimeMinutes = getProdOvertimeMinutes();
+        const baseDurationMinutes = netProdMinutes(startDt, endDt, lunchMinutes, weekendOptions);
+        const durationMinutes = baseDurationMinutes === null || baseDurationMinutes < 0 ? baseDurationMinutes : baseDurationMinutes + overtimeMinutes;
+        if (durationMinutes === -2) {
+          showToast("Informe horários de início e fim válidos para cada dia de fim de semana marcado.", "error");
+          return;
+        }
         if (durationMinutes === null || durationMinutes < 0) {
           showToast("A data e horário de término não podem ser anteriores ao início.", "error");
           return;
@@ -1769,6 +1876,13 @@
               endDt,
               durationMinutes,
               lunchMinutes,
+              overtimeMinutes,
+              countSaturday: weekendOptions.countSaturday,
+              countSunday: weekendOptions.countSunday,
+              saturdayStart: weekendOptions.saturdayStart, saturdayEnd: weekendOptions.saturdayEnd,
+              saturdayLunchMinutes: weekendOptions.saturdayLunchMinutes,
+              sundayStart: weekendOptions.sundayStart, sundayEnd: weekendOptions.sundayEnd,
+              sundayLunchMinutes: weekendOptions.sundayLunchMinutes,
               status: document.getElementById("prod-status").value,
               lot,
               lots: lotFields,
@@ -1789,6 +1903,13 @@
             endDt,
             durationMinutes,
             lunchMinutes,
+            overtimeMinutes,
+            countSaturday: weekendOptions.countSaturday,
+            countSunday: weekendOptions.countSunday,
+            saturdayStart: weekendOptions.saturdayStart, saturdayEnd: weekendOptions.saturdayEnd,
+            saturdayLunchMinutes: weekendOptions.saturdayLunchMinutes,
+            sundayStart: weekendOptions.sundayStart, sundayEnd: weekendOptions.sundayEnd,
+            sundayLunchMinutes: weekendOptions.sundayLunchMinutes,
             status: document.getElementById("prod-status").value,
             lot,
             lots: lotFields,

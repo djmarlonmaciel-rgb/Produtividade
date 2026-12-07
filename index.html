@@ -385,7 +385,7 @@
 
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Duração Calculada</label>
-              <p class="text-[10px] text-slate-500 mb-1">Dias úteis: somente das 07:30 às 17:30.</p>
+              <p class="text-[10px] text-slate-500 mb-1">Meta proporcional = meta diária ÷ 8 × horas líquidas trabalhadas.</p>
               <div id="prod-duration-box" class="tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg">
                 0h 00min
               </div>
@@ -1659,9 +1659,13 @@
         return { produced, minutes: Math.min(480, minutes) };
       }
 
+      function hourlyGoal(machine) {
+        return Math.max(0, Number(machine.dailyGoal)||0) / 8;
+      }
+
       function proratedDailyGoal(machine, workedMinutes) {
-        const fullGoal = Math.max(0, Number(machine.dailyGoal)||0);
-        return fullGoal * Math.min(480, Math.max(0, workedMinutes)) / 480;
+        const hoursWorked = Math.min(480, Math.max(0, Number(workedMinutes)||0)) / 60;
+        return hourlyGoal(machine) * hoursWorked;
       }
 
       function getProdWeekendOptions() {
@@ -1826,7 +1830,7 @@
         }, editId);
         const goal = proratedDailyGoal(m, currentMeta.minutes) || Number(m.dailyGoal) || 0;
         const pct = goal > 0 ? (currentMeta.produced / goal) * 100 : 0;
-        goalBox.textContent = `Meta (8h): ${formatNum(goal)} ${m.unit} • ${formatPct(pct)}`;
+        goalBox.textContent = `Meta/h: ${formatNum(hourlyGoal(m))} ${m.unit} • proporcional: ${formatNum(goal)} ${m.unit} • ${formatPct(pct)}`;
       };
 
       function resetProdForm() {
@@ -2542,12 +2546,16 @@
           return mnt.machineId === m.id && getMonthFromDateStr(mDay) === refMonthStr;
         });
 
-        const dailyProduced = dayProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-        const dailyGoal = Number(m.dailyGoal) || 0;
+        const dayMeta = getMachineDayMeta(m.id, refDateStr);
+        const dailyProduced = dayMeta.produced;
+        const dailyGoal = proratedDailyGoal(m, dayMeta.minutes) || (dailyProduced === 0 ? (Number(m.dailyGoal)||0) : 0);
         const dailyPct = dailyGoal > 0 ? (dailyProduced / dailyGoal) * 100 : 0;
 
-        const monthlyProduced = monthProds.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-        const monthlyGoal = dailyGoal > 0 ? dailyGoal * weekdaysInMonth(refMonthStr) : (Number(m.monthlyGoal) || 0);
+        const monthlyProduced = (state.productions || []).filter(p => p.machineId === m.id).reduce((sum, p) => {
+          const allocation = productionDayContributions(p);
+          return sum + Object.keys(allocation).filter(day => day.slice(0,7) === refMonthStr).reduce((subtotal, day) => subtotal + allocation[day].qty, 0);
+        }, 0);
+        const monthlyGoal = (Number(m.dailyGoal)||0) * weekdaysInMonth(refMonthStr);
         const monthlyPct = monthlyGoal > 0 ? (monthlyProduced / monthlyGoal) * 100 : 0;
 
         const grossOpMinutes = monthProds.reduce((acc, p) => acc + (Number(p.durationMinutes) || 0), 0);
@@ -3001,6 +3009,7 @@ function sum(a,k){return a.reduce(function(s,x){return s+(Number(x[k])||0)},0)}
 function srt(a,b){return (a.startDt||'')<(b.startDt||'')?-1:1}
 function wlist(from,to){var r=[],a=new Date(from+'T12:00:00'),b=new Date(to+'T12:00:00');for(var d=new Date(a);d<=b;d.setDate(d.getDate()+1)){var w=d.getDay();if(w!==0&&w!==6)r.push(iso(d))}return r}
 function wdays(from,to){return wlist(from,to).length}
+function monthWd(date){var y=Number((date||'').slice(0,4)),m=Number((date||'').slice(5,7)),n=new Date(y,m,0).getDate(),c=0;for(var d=1;d<=n;d++){var w=new Date(y,m-1,d).getDay();if(w!==0&&w!==6)c++}return c}
 function cultNames(st){var o={};(st.cultivars||[]).forEach(function(c){o[c]=1});(st.productions||[]).forEach(function(p){if(p.cultivar)o[p.cultivar]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt-BR')})}
 
 function fill(){var st=load(),s=$('gr-machine'),c=$('gr-cult'),pm=s.value,pc=c.value;
@@ -3022,7 +3031,7 @@ var TH='style="border:1px solid #cbd5e1;padding:5px 7px;background:#f1f5f9;text-
 function H(t,c){return '<h2 style="font-size:16px;margin:12px 0 6px;color:'+(c||'#0f172a')+'">'+t+'</h2>'}
 
 function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
- var ms=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid});
+ var ms=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid}),mwd=monthWd(from);
  return ms.map(function(m){
   var cg=m.cultGoals||{};
   var ps=(st.productions||[]).filter(function(p){var d=(p.startDt||'').slice(0,10);return p.machineId===m.id&&d>=from&&d<=to&&(cult==='ALL'||p.cultivar===cult)&&(lot==='ALL'||window.normalizeProductionLots(p).some(function(x){return x.lot===lot}))}).sort(srt);
@@ -3031,52 +3040,52 @@ function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
   var op=Math.max(0,grossOp-mt),factor=grossOp>0?op/grossOp:0;
   ps.forEach(function(p){p.reportDurationMinutes=Math.round((Number(p.durationMinutes)||0)*factor)});
   var daily=cult==='ALL'?(Number(m.dailyGoal)||0):(Number(cg[cult])||0);
-  var goal=daily*wd;
+  var goal=daily*wd,monthlyGoal=daily*mwd;
   var names={};cultNames(st).forEach(function(c){names[c]=1});
   var cs=Object.keys(names).filter(function(c){return cult==='ALL'||c===cult}).map(function(c){
-   var cp=ps.filter(function(p){return p.cultivar===c});var cq=sum(cp,'qty');var dg=Number(cg[c])||0;var g=dg*wd;
-   return {name:c,q:cq,op:sum(cp,'reportDurationMinutes'),dg:dg,goal:g,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
-  return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,daily:daily,goal:goal,pc:goal>0?q/goal*100:0,cs:cs};
+   var cp=ps.filter(function(p){return p.cultivar===c});var cq=sum(cp,'qty');var dg=Number(cg[c])||0;var g=dg*wd,mg=dg*mwd;
+   return {name:c,q:cq,op:sum(cp,'reportDurationMinutes'),dg:dg,goal:g,monthlyGoal:mg,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
+  return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,daily:daily,goal:goal,monthlyGoal:monthlyGoal,pc:goal>0?q/goal*100:0,cs:cs};
  });
 }
 
 function tblMachines(data,type,wd,title){
  var h=H(title,'#c01c28')+(type!=='manut'?'<div style="font-size:10px;color:#64748b;margin:0 0 4px">Operação líquida = duração da produção menos manutenção concluída no período.</div>':'')+'<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th>';
- if(type!=='manut')h+='<th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação líquida</th>';
+ if(type!=='manut')h+='<th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Operação líquida</th>';
  if(type!=='prod')h+='<th '+TH+'>Manut.</th><th '+TH+'>Tempo parado</th>';
  h+='</tr>';var u={};
- data.forEach(function(d){var k=d.m.unit||'';u[k]=u[k]||{q:0,goal:0,op:0,mt:0,n:0};var t=u[k];t.q+=d.q;t.goal+=d.goal;t.op+=d.op;t.mt+=d.mt;t.n+=d.mn.length;
+ data.forEach(function(d){var k=d.m.unit||'';u[k]=u[k]||{q:0,goal:0,monthlyGoal:0,op:0,mt:0,n:0};var t=u[k];t.q+=d.q;t.goal+=d.goal;t.monthlyGoal+=d.monthlyGoal;t.op+=d.op;t.mt+=d.mt;t.n+=d.mn.length;
   h+='<tr><td '+TD+'>'+esc(d.m.code)+' — '+esc(d.m.name)+'</td>';
-  if(type!=='manut')h+='<td '+TD+'>'+num(d.q)+' '+esc(d.m.unit)+'</td><td '+TD+'>'+num(d.daily)+'</td><td '+TD+'>'+num(d.goal)+'</td><td '+TD+'>'+num(d.pc)+'%</td><td '+TD+'>'+mins(d.op)+'</td>';
+  if(type!=='manut')h+='<td '+TD+'>'+num(d.q)+' '+esc(d.m.unit)+'</td><td '+TD+'>'+num(d.daily)+'</td><td '+TD+'>'+num(d.goal)+'</td><td '+TD+'>'+num(d.monthlyGoal)+'</td><td '+TD+'>'+num(d.pc)+'%</td><td '+TD+'>'+mins(d.op)+'</td>';
   if(type!=='prod')h+='<td '+TD+'>'+d.mn.length+'</td><td '+TD+'>'+mins(d.mt)+'</td>';
   h+='</tr>'});
  Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL ('+esc(k||'geral')+')</td>';
-  if(type!=='manut')h+='<td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+num(t.goal)+'</td><td '+TB+'>'+num(t.goal>0?t.q/t.goal*100:0)+'%</td><td '+TB+'>'+mins(t.op)+'</td>';
+  if(type!=='manut')h+='<td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+num(t.goal)+'</td><td '+TB+'>'+num(t.monthlyGoal)+'</td><td '+TB+'>'+num(t.goal>0?t.q/t.goal*100:0)+'%</td><td '+TB+'>'+mins(t.op)+'</td>';
   if(type!=='prod')h+='<td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.mt)+'</td>';
   h+='</tr>'});
  return h+'</table>';
 }
 // agrega por cultivar -> {nome:{unit:{q,goal,op,n}}}
-function aggCult(data){var r={};data.forEach(function(d){d.cs.forEach(function(c){var k=d.m.unit||'';r[c.name]=r[c.name]||{};var t=r[c.name][k]=r[c.name][k]||{q:0,goal:0,op:0,n:0};t.q+=c.q;t.goal+=c.goal;t.op+=c.op;t.n+=c.n})});return r}
+function aggCult(data){var r={};data.forEach(function(d){d.cs.forEach(function(c){var k=d.m.unit||'';r[c.name]=r[c.name]||{};var t=r[c.name][k]=r[c.name][k]||{q:0,goal:0,monthlyGoal:0,op:0,n:0};t.q+=c.q;t.goal+=c.goal;t.monthlyGoal+=c.monthlyGoal;t.op+=c.op;t.n+=c.n})});return r}
 function tblCultGeneral(data,wd,title){
  var a=aggCult(data),names=Object.keys(a).sort(function(x,y){return x.localeCompare(y,'pt-BR')});
  var h=H(title,'#c01c28');
  if(!names.length)return h+'<p style="font-size:12px">Sem produção ou metas por cultivar no período.</p>';
- h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Unid.</th><th '+TH+'>Produzido</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Lanç.</th><th '+TH+'>Operação líquida</th></tr>';
+ h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Unid.</th><th '+TH+'>Produzido</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Lanç.</th><th '+TH+'>Operação líquida</th></tr>';
  var tot={};
- names.forEach(function(n){Object.keys(a[n]).forEach(function(k){var t=a[n][k];tot[k]=tot[k]||{q:0,goal:0,op:0,n:0};tot[k].q+=t.q;tot[k].goal+=t.goal;tot[k].op+=t.op;tot[k].n+=t.n;
-  h+='<tr><td '+TD+'>'+esc(n)+'</td><td '+TD+'>'+esc(k)+'</td><td '+TD+'>'+num(t.q)+'</td><td '+TD+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TD+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TD+'>'+t.n+'</td><td '+TD+'>'+mins(t.op)+'</td></tr>'})});
- Object.keys(tot).forEach(function(k){var t=tot[k];h+='<tr><td '+TB+'>TOTAL GERAL</td><td '+TB+'>'+esc(k)+'</td><td '+TB+'>'+num(t.q)+'</td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
+ names.forEach(function(n){Object.keys(a[n]).forEach(function(k){var t=a[n][k];tot[k]=tot[k]||{q:0,goal:0,monthlyGoal:0,op:0,n:0};tot[k].q+=t.q;tot[k].goal+=t.goal;tot[k].monthlyGoal+=t.monthlyGoal;tot[k].op+=t.op;tot[k].n+=t.n;
+  h+='<tr><td '+TD+'>'+esc(n)+'</td><td '+TD+'>'+esc(k)+'</td><td '+TD+'>'+num(t.q)+'</td><td '+TD+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TD+'>'+(t.monthlyGoal>0?num(t.monthlyGoal):'—')+'</td><td '+TD+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TD+'>'+t.n+'</td><td '+TD+'>'+mins(t.op)+'</td></tr>'})});
+ Object.keys(tot).forEach(function(k){var t=tot[k];h+='<tr><td '+TB+'>TOTAL GERAL</td><td '+TB+'>'+esc(k)+'</td><td '+TB+'>'+num(t.q)+'</td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.monthlyGoal>0?num(t.monthlyGoal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
  return h+'</table><div style="font-size:10px;color:#64748b;margin-top:3px">Meta da cultivar = soma das metas diárias da cultivar em cada máquina × dias úteis.</div>';
 }
 
 function pageMachine(d,type,wd,pb){
  var m=d.m,h='<div style="'+(pb?'page-break-before:always;':'')+'margin-top:14px"><h2 style="font-size:16px;margin:0 0 6px;color:#c01c28;border-bottom:2px solid #ef6c00;padding-bottom:3px">Relatório individual — '+esc(m.code)+' — '+esc(m.name)+'</h2>';
  if(type!=='manut'){
-  h+='<div style="font-size:12px;margin-bottom:6px">Produzido: <b>'+num(d.q)+' '+esc(m.unit)+'</b> • Meta: '+wd+' dias úteis × '+num(d.daily)+' = <b>'+num(d.goal)+'</b> • Atingido: <b>'+num(d.pc)+'%</b> • Operação: '+mins(d.op)+'</div>';
-  if(d.cs.length){h+='<h3 style="font-size:13px;margin:8px 0 4px">Por cultivar</h3><table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
-   d.cs.forEach(function(c){h+='<tr><td '+TD+'>'+esc(c.name)+'</td><td '+TD+'>'+num(c.q)+' '+esc(m.unit)+'</td><td '+TD+'>'+(c.dg>0?num(c.dg):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.goal):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(c.op)+'</td></tr>'});
-   h+='<tr><td '+TB+'>Total '+esc(m.code)+'</td><td '+TB+'>'+num(d.q)+' '+esc(m.unit)+'</td><td '+TB+'>'+num(d.daily)+' (média)</td><td '+TB+'>'+num(d.goal)+'</td><td '+TB+'>'+num(d.pc)+'%</td><td '+TB+'>'+mins(d.op)+'</td></tr></table>';}
+  h+='<div style="font-size:12px;margin-bottom:6px">Produzido: <b>'+num(d.q)+' '+esc(m.unit)+'</b> • Meta: '+wd+' dias úteis × '+num(d.daily)+' = <b>'+num(d.goal)+'</b> • Meta mensal: <b>'+num(d.monthlyGoal)+'</b> • Atingido: <b>'+num(d.pc)+'%</b> • Operação: '+mins(d.op)+'</div>';
+  if(d.cs.length){h+='<h3 style="font-size:13px;margin:8px 0 4px">Por cultivar</h3><table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
+   d.cs.forEach(function(c){h+='<tr><td '+TD+'>'+esc(c.name)+'</td><td '+TD+'>'+num(c.q)+' '+esc(m.unit)+'</td><td '+TD+'>'+(c.dg>0?num(c.dg):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.goal):'—')+'</td><td '+TD+'>'+(c.monthlyGoal>0?num(c.monthlyGoal):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(c.op)+'</td></tr>'});
+   h+='<tr><td '+TB+'>Total '+esc(m.code)+'</td><td '+TB+'>'+num(d.q)+' '+esc(m.unit)+'</td><td '+TB+'>'+num(d.daily)+' (média)</td><td '+TB+'>'+num(d.goal)+'</td><td '+TB+'>'+num(d.monthlyGoal)+'</td><td '+TB+'>'+num(d.pc)+'%</td><td '+TB+'>'+mins(d.op)+'</td></tr></table>';}
   h+='<h3 style="font-size:13px;margin:8px 0 4px">Registros de produção ('+d.ps.length+')</h3>';
   if(!d.ps.length)h+='<p style="font-size:12px">Nenhum registro no período.</p>';else{
    h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Cultivar</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Situação</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';
@@ -3097,11 +3106,11 @@ function pageCult(name,data,wd){
  var rows=[],recs=[];
  data.forEach(function(d){var c=d.cs.filter(function(x){return x.name===name})[0];if(c)rows.push({m:d.m,c:c});d.ps.forEach(function(p){if(p.cultivar===name)recs.push({p:p,m:d.m})})});
  if(!rows.length){return h+'<p style="font-size:12px">Sem produção nem meta para esta cultivar no período.</p></div>'}
- h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
+ h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
  var u={};
- rows.forEach(function(r){var k=r.m.unit||'';u[k]=u[k]||{q:0,goal:0,op:0};u[k].q+=r.c.q;u[k].goal+=r.c.goal;u[k].op+=r.c.op;
-  h+='<tr><td '+TD+'>'+esc(r.m.code)+' — '+esc(r.m.name)+'</td><td '+TD+'>'+num(r.c.q)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+(r.c.dg>0?num(r.c.dg):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.goal):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(r.c.op)+'</td></tr>'});
- Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL '+esc(name)+' ('+esc(k)+')</td><td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
+ rows.forEach(function(r){var k=r.m.unit||'';u[k]=u[k]||{q:0,goal:0,monthlyGoal:0,op:0};u[k].q+=r.c.q;u[k].goal+=r.c.goal;u[k].monthlyGoal+=r.c.monthlyGoal;u[k].op+=r.c.op;
+  h+='<tr><td '+TD+'>'+esc(r.m.code)+' — '+esc(r.m.name)+'</td><td '+TD+'>'+num(r.c.q)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+(r.c.dg>0?num(r.c.dg):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.goal):'—')+'</td><td '+TD+'>'+(r.c.monthlyGoal>0?num(r.c.monthlyGoal):'—')+'</td><td '+TD+'>'+(r.c.goal>0?num(r.c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(r.c.op)+'</td></tr>'});
+ Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL '+esc(name)+' ('+esc(k)+')</td><td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+(t.goal>0?num(t.goal):'—')+'</td><td '+TB+'>'+(t.monthlyGoal>0?num(t.monthlyGoal):'—')+'</td><td '+TB+'>'+(t.goal>0?num(t.q/t.goal*100)+'%':'—')+'</td><td '+TB+'>'+mins(t.op)+'</td></tr>'});
  h+='</table><h3 style="font-size:13px;margin:8px 0 4px">Registros ('+recs.length+')</h3>';
  if(recs.length){recs.sort(function(a,b){return srt(a.p,b.p)});
   h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Máquina</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';

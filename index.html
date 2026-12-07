@@ -633,7 +633,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             <div>
               <label for="maint-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Manutenção *</label>
-              <select id="maint-type" required class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <select id="maint-type" required onchange="updateMaintOSDisplay()" class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
                 <option value="Preventiva">Preventiva</option>
                 <option value="Corretiva">Corretiva</option>
                 <option value="Limpeza/Setup">Limpeza/Setup</option>
@@ -2337,9 +2337,24 @@
       }
       function assignMissingMaintenanceOS() {
         let next = nextMaintenanceOS(), changed = false;
-        (state.maintenances || []).forEach(m => { if (!Number(m.osNumber)) { m.osNumber = next++; changed = true; } });
+        (state.maintenances || []).forEach(m => {
+          if (m.type === "Limpeza/Setup") {
+            if (m.osNumber != null) { delete m.osNumber; changed = true; }
+          } else if (!Number(m.osNumber)) { m.osNumber = next++; changed = true; }
+        });
         return changed;
       }
+      window.updateMaintOSDisplay = function () {
+        const type = document.getElementById("maint-type").value;
+        const field = document.getElementById("maint-os-display");
+        if (type === "Limpeza/Setup") {
+          field.value = "Não se aplica — Limpeza/Setup";
+          return;
+        }
+        const editId = document.getElementById("maint-edit-id").value;
+        const current = editId ? (state.maintenances || []).find(m => m.id === editId) : null;
+        field.value = maintenanceOSLabel(current && current.osNumber ? current.osNumber : nextMaintenanceOS());
+      };
       function localDateTimeNow() {
         const d = new Date(), p = n => String(n).padStart(2, "0");
         return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -2375,6 +2390,7 @@
         document.getElementById("maint-type").value = "Preventiva";
         document.getElementById("maint-status").value = "Concluída";
         document.getElementById("maint-obs").value = "";
+        updateMaintOSDisplay();
         updateMaintStatusFields();
         calculateMaintDuration();
       }
@@ -2389,7 +2405,6 @@
         if (!rec) return;
 
         document.getElementById("maint-edit-id").value = rec.id;
-        document.getElementById("maint-os-display").value = maintenanceOSLabel(rec.osNumber);
         document.getElementById("maint-form-title").textContent = "Editando Registro de Manutenção";
         document.getElementById("btn-submit-maint").textContent = "Atualizar Manutenção";
         document.getElementById("btn-cancel-maint").classList.remove("hidden");
@@ -2400,6 +2415,7 @@
         document.getElementById("maint-end").value = rec.endDt || "";
         document.getElementById("maint-overtime-hours").value = (Number(rec.overtimeMinutes)||0)/60;
         document.getElementById("maint-type").value = rec.type;
+        updateMaintOSDisplay();
         document.getElementById("maint-status").value = rec.status;
         document.getElementById("maint-obs").value = rec.obs;
         updateMaintStatusFields();
@@ -2421,15 +2437,15 @@
       window.viewMaintenancePrint = function (id) {
         const rec = state.maintenances.find(m => m.id === id); if (!rec) return;
         const m = getMachine(rec.machineId), mName = m ? `${m.code} — ${m.name}` : "Máquina removida";
-        const body = `<article style="font-family:Arial,sans-serif;color:#111827;max-width:780px;margin:0 auto;padding:28px;border:1px solid #cbd5e1;background:white"><header style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c01c28;padding-bottom:12px;margin-bottom:20px"><div style="font-size:24px;font-weight:800;color:#c01c28">GERMIBRAS<div style="font-size:12px;font-weight:500;color:#475569;margin-top:4px">Ordem de Serviço de Manutenção</div></div><div style="text-align:right;font-size:20px;font-weight:800;color:#c01c28">${escapeHtml(maintenanceOSLabel(rec.osNumber))}</div></header><h1 style="font-size:18px;margin:0 0 16px">Ordem de Serviço</h1><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9;width:28%">Máquina</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(mName)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Dia</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(formatDateBr(rec.day))}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Início</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(formatDateTimeBr(rec.startDt))}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Término</th><td style="padding:8px;border:1px solid #cbd5e1">${rec.endDt ? escapeHtml(formatDateTimeBr(rec.endDt)) : "Em andamento — ainda não concluída"}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Tipo</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(rec.type)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Status</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(rec.status)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Duração</th><td style="padding:8px;border:1px solid #cbd5e1">${rec.status === "Concluída" ? escapeHtml(formatMinutes(maintenanceDuration(rec))) : "—"}</td></tr></table><h2 style="font-size:14px;margin:20px 0 8px">Descrição do serviço / ocorrência</h2><div style="min-height:140px;border:1px solid #cbd5e1;padding:12px;white-space:pre-wrap;line-height:1.5">${escapeHtml(rec.obs)}</div><div style="display:flex;gap:60px;margin-top:56px"><div style="flex:1;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:12px">Responsável pela manutenção</div><div style="flex:1;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:12px">Aprovação / responsável</div></div></article>`;
+        const body = `<article style="font-family:Arial,sans-serif;color:#111827;max-width:780px;margin:0 auto;padding:28px;border:1px solid #cbd5e1;background:white"><header style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c01c28;padding-bottom:12px;margin-bottom:20px"><div style="font-size:24px;font-weight:800;color:#c01c28">GERMIBRAS<div style="font-size:12px;font-weight:500;color:#475569;margin-top:4px">Ordem de Serviço de Manutenção</div></div><div style="text-align:right;font-size:20px;font-weight:800;color:#c01c28">${rec.osNumber ? escapeHtml(maintenanceOSLabel(rec.osNumber)) : "Sem número de OS"}</div></header><h1 style="font-size:18px;margin:0 0 16px">Registro de Manutenção</h1><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9;width:28%">Máquina</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(mName)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Dia</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(formatDateBr(rec.day))}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Início</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(formatDateTimeBr(rec.startDt))}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Término</th><td style="padding:8px;border:1px solid #cbd5e1">${rec.endDt ? escapeHtml(formatDateTimeBr(rec.endDt)) : "Em andamento — ainda não concluída"}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Tipo</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(rec.type)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Status</th><td style="padding:8px;border:1px solid #cbd5e1">${escapeHtml(rec.status)}</td></tr><tr><th style="text-align:left;padding:8px;border:1px solid #cbd5e1;background:#f1f5f9">Duração</th><td style="padding:8px;border:1px solid #cbd5e1">${rec.status === "Concluída" ? escapeHtml(formatMinutes(maintenanceDuration(rec))) : "—"}</td></tr></table><h2 style="font-size:14px;margin:20px 0 8px">Descrição do serviço / ocorrência</h2><div style="min-height:140px;border:1px solid #cbd5e1;padding:12px;white-space:pre-wrap;line-height:1.5">${escapeHtml(rec.obs)}</div><div style="display:flex;gap:60px;margin-top:56px"><div style="flex:1;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:12px">Responsável pela manutenção</div><div style="flex:1;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:12px">Aprovação / responsável</div></div></article>`;
         let modal=document.getElementById("maint-print-modal");
         if(!modal){modal=document.createElement("div");modal.id="maint-print-modal";modal.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.62);padding:16px;overflow:auto;display:flex;justify-content:center;align-items:flex-start";modal.innerHTML='<div style="width:min(900px,100%);margin:auto"><div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px"><button id="maint-print-button" type="button" style="border:0;border-radius:8px;padding:10px 16px;background:#c01c28;color:white;font-weight:bold">Imprimir / Salvar PDF</button><button type="button" id="maint-print-close" style="border:0;border-radius:8px;padding:10px 16px;background:#e2e8f0;color:#0f172a;font-weight:bold">Fechar</button></div><div id="maint-print-content"></div></div>';document.body.appendChild(modal);modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});modal.querySelector("#maint-print-close").onclick=()=>modal.remove();}
         modal.querySelector("#maint-print-content").innerHTML=body;
         modal.querySelector("#maint-print-button").onclick=function(){
-          if(window.AndroidApp&&window.AndroidApp.sharePdf){window.AndroidApp.sharePdf(body,`OS_${maintenanceOSLabel(rec.osNumber)}`);return;}
+          if(window.AndroidApp&&window.AndroidApp.sharePdf){window.AndroidApp.sharePdf(body,rec.osNumber?`OS_${maintenanceOSLabel(rec.osNumber)}`:`Limpeza_Setup_${rec.day||"manutencao"}`);return;}
           const w=window.open("","_blank");if(!w){showToast("Permita abrir uma janela para imprimir a OS.","error");return;}
           w.onload=function(){setTimeout(function(){w.print()},300);};
-          w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(maintenanceOSLabel(rec.osNumber))+'</title><style>@page{margin:14mm}body{margin:0;font-family:Arial,sans-serif}article{border:0!important}</style></head><body>'+body+'</body></html>');w.document.close();
+          w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(rec.osNumber?maintenanceOSLabel(rec.osNumber):'Limpeza_Setup')+'</title><style>@page{margin:14mm}body{margin:0;font-family:Arial,sans-serif}article{border:0!important}</style></head><body>'+body+'</body></html>');w.document.close();
         };
       };
 
@@ -2465,7 +2481,8 @@
           return;
         }
         const durationMinutes = status === "Concluída" && baseDuration !== null ? baseDuration + overtimeMinutes : null;
-        const osNumber = editId ? (state.maintenances.find(m => m.id === editId)?.osNumber || nextMaintenanceOS()) : nextMaintenanceOS();
+        const existing = editId ? state.maintenances.find(m => m.id === editId) : null;
+        const osNumber = type === "Limpeza/Setup" ? null : (existing && existing.type !== "Limpeza/Setup" && Number(existing.osNumber) ? existing.osNumber : nextMaintenanceOS());
         if (editId) {
           const idx = state.maintenances.findIndex((m) => m.id === editId);
           if (idx !== -1) {
@@ -2562,7 +2579,7 @@
 
           return `
             <tr class="hover:bg-slate-50/80 transition">
-              <td class="py-3 px-4 font-bold text-gm-red whitespace-nowrap">${escapeHtml(maintenanceOSLabel(item.osNumber))}</td>
+              <td class="py-3 px-4 font-bold text-gm-red whitespace-nowrap">${item.osNumber ? escapeHtml(maintenanceOSLabel(item.osNumber)) : "—"}</td>
               <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(mName)}</td>
               <td class="py-3 px-4 font-semibold text-slate-800 tabular-nums whitespace-nowrap">${escapeHtml(formatDateBr(item.day))}</td>
               <td class="py-3 px-4 text-xs text-slate-600 tabular-nums whitespace-nowrap">

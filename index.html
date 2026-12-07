@@ -358,8 +358,8 @@
             </div>
 
             <div>
-              <label for="prod-end" class="block text-xs font-semibold text-slate-700 mb-1">Data e Horário de Término *</label>
-              <input type="datetime-local" id="prod-end" required onchange="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
+              <label for="prod-end" id="prod-end-label" class="block text-xs font-semibold text-slate-700 mb-1">Data e Horário de Término</label>
+              <input type="datetime-local" id="prod-end" onchange="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
             </div>
 
             <div>
@@ -402,7 +402,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             <div>
               <label for="prod-status" class="block text-xs font-semibold text-slate-700 mb-1">Situação da produção *</label>
-              <select id="prod-status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
+              <select id="prod-status" onchange="updateProdEndRequirement(); updateProdCalcPreview()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange">
                 <option value="Em produção">Em produção</option>
                 <option value="Concluído">Concluído</option>
               </select>
@@ -1675,7 +1675,13 @@
       function migrateProductionBusinessDurations() {
         let changed = false;
         (state.productions || []).forEach((p) => {
-          if (!p.startDt || !p.endDt) return;
+          // A production in progress has no finalized duration; keep it at zero
+          // until the user marks it completed and provides an end timestamp.
+          if ((p.status || "Concluído") !== "Concluído" || !p.endDt) {
+            if (Number(p.durationMinutes) !== 0) { p.durationMinutes = 0; changed = true; }
+            return;
+          }
+          if (!p.startDt) return;
           const lunch = p.lunchMinutes === undefined ? 0 : Math.max(0, Number(p.lunchMinutes) || 0);
           if (p.countSaturday === true && (!p.saturdayStart || !p.saturdayEnd)) { p.countSaturday = false; changed = true; }
           if (p.countSunday === true && (!p.sundayStart || !p.sundayEnd)) { p.countSunday = false; changed = true; }
@@ -1696,6 +1702,15 @@
         return changed;
       }
 
+      window.updateProdEndRequirement = function () {
+        const status = document.getElementById("prod-status").value;
+        const required = status === "Concluído";
+        const endInput = document.getElementById("prod-end");
+        const endLabel = document.getElementById("prod-end-label");
+        endInput.required = required;
+        endLabel.textContent = required ? "Data e Horário de Término *" : "Data e Horário de Término (opcional enquanto em produção)";
+      };
+
       window.updateProdCalcPreview = function () {
         const startVal = document.getElementById("prod-start").value;
         const endVal = document.getElementById("prod-end").value;
@@ -1703,9 +1718,14 @@
         const m = getMachine(document.getElementById("prod-machine").value);
         const editId = document.getElementById("prod-edit-id").value;
 
+        const status = document.getElementById("prod-status").value;
+        const durBox = document.getElementById("prod-duration-box");
+        if (status !== "Concluído") {
+          durBox.textContent = "Calculada ao concluir";
+          durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg";
+        } else {
         const baseDiff = netProdMinutes(startVal, endVal);
         const diff = baseDiff === null || baseDiff < 0 ? baseDiff : baseDiff + getProdOvertimeMinutes();
-        const durBox = document.getElementById("prod-duration-box");
         if (diff === -2) {
           durBox.textContent = "Informe início e fim do dia marcado";
           durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg";
@@ -1718,6 +1738,7 @@
         } else {
           durBox.textContent = formatMinutes(diff);
           durBox.className = "tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg";
+        }
         }
 
         const goalBox = document.getElementById("prod-goal-preview-box");
@@ -1762,8 +1783,9 @@
         updateWeekendTimeFields();
         document.getElementById("prod-treatment").value = "Revestida / Grafitada";
         document.getElementById("prod-qty").value = "";
-        document.getElementById("prod-start").value = `${dayStr}T07:00`;
-        document.getElementById("prod-end").value = `${dayStr}T12:00`;
+        document.getElementById("prod-start").value = `${dayStr}T07:30`;
+        document.getElementById("prod-end").value = "";
+        updateProdEndRequirement();
         document.getElementById("prod-obs").value = "";
 
         onProdMachineChange();
@@ -1806,7 +1828,8 @@
         document.getElementById("prod-treatment").value = rec.treatment;
         document.getElementById("prod-qty").value = rec.qty;
         document.getElementById("prod-start").value = rec.startDt;
-        document.getElementById("prod-end").value = rec.endDt;
+        document.getElementById("prod-end").value = rec.endDt || "";
+        updateProdEndRequirement();
         document.getElementById("prod-obs").value = rec.obs || "";
 
         onProdMachineChange();
@@ -1843,6 +1866,7 @@
         const qty = parseFloat(document.getElementById("prod-qty").value) || 0;
         const startDt = document.getElementById("prod-start").value;
         const endDt = document.getElementById("prod-end").value;
+        const productionStatus = document.getElementById("prod-status").value;
         const obs = document.getElementById("prod-obs").value.trim();
         const umidMinRaw=document.getElementById("prod-umid-min").value, umidMaxRaw=document.getElementById("prod-umid-max").value;
         const umidMin=umidMinRaw===""?null:Number(umidMinRaw), umidMax=umidMaxRaw===""?null:Number(umidMaxRaw);
@@ -1857,8 +1881,17 @@
         const lunchMinutes = getLunchMin();
         const weekendOptions = getProdWeekendOptions();
         const overtimeMinutes = getProdOvertimeMinutes();
-        const baseDurationMinutes = netProdMinutes(startDt, endDt, lunchMinutes, weekendOptions);
-        const durationMinutes = baseDurationMinutes === null || baseDurationMinutes < 0 ? baseDurationMinutes : baseDurationMinutes + overtimeMinutes;
+        if (productionStatus === "Concluído" && !endDt) {
+          showToast("Informe a data e horário de término para concluir a produção.", "error");
+          document.getElementById("prod-end").focus();
+          return;
+        }
+        if (weekendOptions.countSaturday && (!weekendOptions.saturdayStart || !weekendOptions.saturdayEnd || weekendOptions.saturdayEnd <= weekendOptions.saturdayStart) || weekendOptions.countSunday && (!weekendOptions.sundayStart || !weekendOptions.sundayEnd || weekendOptions.sundayEnd <= weekendOptions.sundayStart)) {
+          showToast("Informe horários de início e fim válidos para cada dia de fim de semana marcado.", "error");
+          return;
+        }
+        const baseDurationMinutes = productionStatus === "Concluído" ? netProdMinutes(startDt, endDt, lunchMinutes, weekendOptions) : null;
+        const durationMinutes = productionStatus !== "Concluído" ? 0 : baseDurationMinutes === null ? 0 : baseDurationMinutes < 0 ? baseDurationMinutes : baseDurationMinutes + overtimeMinutes;
         if (durationMinutes === -2) {
           showToast("Informe horários de início e fim válidos para cada dia de fim de semana marcado.", "error");
           return;
@@ -1888,7 +1921,7 @@
               saturdayLunchMinutes: weekendOptions.saturdayLunchMinutes,
               sundayStart: weekendOptions.sundayStart, sundayEnd: weekendOptions.sundayEnd,
               sundayLunchMinutes: weekendOptions.sundayLunchMinutes,
-              status: document.getElementById("prod-status").value,
+              status: productionStatus,
               lot,
               lots: lotFields,
               umidMin, umidMax,
@@ -1915,7 +1948,7 @@
             saturdayLunchMinutes: weekendOptions.saturdayLunchMinutes,
             sundayStart: weekendOptions.sundayStart, sundayEnd: weekendOptions.sundayEnd,
             sundayLunchMinutes: weekendOptions.sundayLunchMinutes,
-            status: document.getElementById("prod-status").value,
+            status: productionStatus,
             lot,
             lots: lotFields,
             umidMin, umidMax,
@@ -2114,7 +2147,7 @@
                 <div><strong>Início:</strong> ${escapeHtml(formatDateTimeBr(p.startDt))}</div>
                 <div><strong>Fim:</strong> ${escapeHtml(formatDateTimeBr(p.endDt))}</div>
               </td>
-              <td class="py-3 px-4 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">${escapeHtml(formatMinutes(p.durationMinutes))}</td>
+              <td class="py-3 px-4 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">${(p.status || "Concluído") === "Concluído" ? escapeHtml(formatMinutes(p.durationMinutes)) : "—"}</td>
               <td class="py-3 px-4 text-right font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
                 ${formatNum(p.qty)} <span class="text-xs font-normal text-slate-500">${escapeHtml(unit)}</span>
               </td>

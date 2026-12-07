@@ -385,6 +385,7 @@
 
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Duração Calculada</label>
+              <p class="text-[10px] text-slate-500 mb-1">Dias úteis: somente das 07:30 às 17:30.</p>
               <div id="prod-duration-box" class="tabular-nums w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded-lg">
                 0h 00min
               </div>
@@ -1641,8 +1642,12 @@
           const weekday = cursor.getDay();
           let dayMinutes = 0;
           if (weekday >= 1 && weekday <= 5) {
-            const segmentStart = Math.max(start.getTime(), cursor.getTime());
-            const segmentEnd = Math.min(end.getTime(), nextDay.getTime());
+            // Weekday production is counted only inside the regular shift:
+            // 07:30–17:30, regardless of earlier/later entered timestamps.
+            const shiftStart = new Date(cursor).setHours(7, 30, 0, 0);
+            const shiftEnd = new Date(cursor).setHours(17, 30, 0, 0);
+            const segmentStart = Math.max(start.getTime(), shiftStart);
+            const segmentEnd = Math.min(end.getTime(), shiftEnd);
             if (segmentEnd > segmentStart) dayMinutes = (segmentEnd - segmentStart) / 60000;
           } else if ((weekday === 6 && weekend.countSaturday) || (weekday === 0 && weekend.countSunday)) {
             const isSaturday = weekday === 6;

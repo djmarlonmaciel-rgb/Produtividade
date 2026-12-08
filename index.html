@@ -1150,6 +1150,7 @@
 
       window.clearAllData = function () {
         state = { machines: [], productions: [], maintenances: [] };
+        try { localStorage.removeItem("germibras_horas_extras_v1"); } catch (err) {}
         persistState();
         refreshAll();
         showToast("Todos os dados foram removidos.");
@@ -3357,6 +3358,56 @@ var orig=window.switchTab;
 window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;return orig.apply(this,arguments)};
 })();
 
+// ===== ABA HORA EXTRAS =====
+(function(){
+ var nav=document.querySelector('nav[aria-label="Navegação por abas"]');
+ var genBtn=document.getElementById('tab-btn-gerar'),genPanel=document.getElementById('panel-gerar');
+ if(!nav||!genBtn||!genPanel||document.getElementById('tab-btn-hora-extras'))return;
+ var ACT="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-gm-red text-gm-red whitespace-nowrap transition";
+ var OFF="inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap transition";
+ var KEY='germibras_horas_extras_v1';
+ function $(id){return document.getElementById(id)}
+ function load(){try{var x=JSON.parse(localStorage.getItem(KEY))||{};return {employees:Array.isArray(x.employees)?x.employees:[],entries:Array.isArray(x.entries)?x.entries:[]}}catch(e){return {employees:[],entries:[]}}}
+ function save(x){localStorage.setItem(KEY,JSON.stringify(x))}
+ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function num(v){return (Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}
+ function br(d){return d&&d.length===10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):d||'—'}
+ function id(){return 'he-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
+ var btn=document.createElement('button');btn.type='button';btn.id='tab-btn-hora-extras';btn.className=OFF;btn.textContent='Hora Extras';genBtn.insertAdjacentElement('afterend',btn);
+ var panel=document.createElement('section');panel.id='panel-hora-extras';panel.className='hidden space-y-6 no-print';
+ var inp='class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"';
+ panel.innerHTML=''
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Cadastro de funcionário</h2><p class="text-xs text-slate-500 mt-1 mb-3">Cadastre os funcionários para associar os lançamentos de horas extras.</p><div class="flex flex-col sm:flex-row gap-2"><input id="he-employee-name" type="text" maxlength="100" placeholder="Nome do funcionário" '+inp+'><button type="button" id="he-employee-add" class="px-4 py-2 rounded-lg text-xs font-bold bg-gm-red text-white whitespace-nowrap">Cadastrar funcionário</button></div><div id="he-employees" class="mt-3"></div><div id="he-employee-msg" class="text-xs mt-2"></div></div>'
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Cadastro de horas extras por dia</h2><p class="text-xs text-slate-500 mt-1 mb-3">Escolha funcionário, data e quantidade de horas extras.</p><div class="grid grid-cols-1 sm:grid-cols-4 gap-3"><div><label class="block text-xs font-semibold text-slate-700 mb-1">Funcionário</label><select id="he-entry-employee" '+inp+'></select></div><div><label class="block text-xs font-semibold text-slate-700 mb-1">Data</label><input type="date" id="he-entry-date" '+inp+'></div><div><label class="block text-xs font-semibold text-slate-700 mb-1">Horas extras</label><input type="number" id="he-entry-hours" min="0.01" step="0.25" placeholder="Ex.: 2,5" '+inp+'></div><div><label class="block text-xs font-semibold text-slate-700 mb-1">Observação (opcional)</label><input type="text" id="he-entry-note" maxlength="200" placeholder="Observação" '+inp+'></div></div><button type="button" id="he-entry-add" class="mt-3 px-4 py-2 rounded-lg text-xs font-bold bg-gm-red text-white">Salvar lançamento</button><div id="he-entry-msg" class="text-xs mt-2"></div></div>'
+ +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Visualizar relatório de horas extras</h2><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3"><div><label class="block text-xs font-semibold text-slate-700 mb-1">Funcionário</label><select id="he-report-employee" '+inp+'></select></div><div><label class="block text-xs font-semibold text-slate-700 mb-1">Data inicial</label><input type="date" id="he-report-from" '+inp+'></div><div><label class="block text-xs font-semibold text-slate-700 mb-1">Data final</label><input type="date" id="he-report-to" '+inp+'></div></div><button type="button" id="he-report-view" class="mt-3 px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300">Visualizar</button></div>'
+ +'<div id="he-report-out" class="bg-white rounded-xl p-5 border border-slate-200 overflow-x-auto text-sm"><p class="text-xs text-slate-400">Selecione o período e toque em “Visualizar”.</p></div>';
+ genPanel.insertAdjacentElement('afterend',panel);
+ function msg(id,text,ok){var e=$(id);e.textContent=text;e.style.color=ok?'#15803d':'#c01c28'}
+ function refresh(){var d=load(),select=$('he-entry-employee'),filter=$('he-report-employee'),prev=select.value,prevf=filter.value;
+  select.innerHTML='<option value="">Selecione funcionário</option>'+d.employees.slice().sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).map(function(e){return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>'}).join('');
+  filter.innerHTML='<option value="ALL">Todos os funcionários</option>'+d.employees.slice().sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).map(function(e){return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>'}).join('');
+  if(d.employees.some(function(e){return e.id===prev}))select.value=prev;if(d.employees.some(function(e){return e.id===prevf}))filter.value=prevf;
+  var box=$('he-employees');box.innerHTML=d.employees.length?'<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th class="text-left p-2 border-b">Funcionário</th><th class="text-right p-2 border-b">Ação</th></tr></thead><tbody>'+d.employees.slice().sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).map(function(e){return '<tr><td class="p-2 border-b">'+esc(e.name)+'</td><td class="p-2 border-b text-right"><button type="button" data-he-del-employee="'+esc(e.id)+'" class="text-red-700 font-semibold">Excluir</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="text-xs text-slate-400">Nenhum funcionário cadastrado.</p>';
+  box.querySelectorAll('[data-he-del-employee]').forEach(function(b){b.onclick=function(){var x=load(),eid=b.getAttribute('data-he-del-employee');if(x.entries.some(function(r){return r.employeeId===eid})){msg('he-employee-msg','Não é possível excluir: há lançamentos para este funcionário.',false);return}x.employees=x.employees.filter(function(e){return e.id!==eid});save(x);refresh();msg('he-employee-msg','Funcionário excluído.',true)}})
+ }
+ var now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ $('he-entry-date').value=today;$('he-report-to').value=today;$('he-report-from').value=today.slice(0,8)+'01';refresh();
+ $('he-employee-add').onclick=function(){var name=$('he-employee-name').value.trim();if(!name){msg('he-employee-msg','Informe o nome do funcionário.',false);return}var d=load();if(d.employees.some(function(e){return e.name.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')})){msg('he-employee-msg','Esse funcionário já está cadastrado.',false);return}d.employees.push({id:id(),name:name});save(d);$('he-employee-name').value='';refresh();msg('he-employee-msg','Funcionário cadastrado.',true)};
+ $('he-entry-add').onclick=function(){var emp=$('he-entry-employee').value,date=$('he-entry-date').value,hours=Number($('he-entry-hours').value),note=$('he-entry-note').value.trim();if(!emp){msg('he-entry-msg','Cadastre e selecione um funcionário.',false);return}if(!date||!Number.isFinite(hours)||hours<=0){msg('he-entry-msg','Informe uma data e uma quantidade de horas maior que zero.',false);return}var d=load();if(!d.employees.some(function(e){return e.id===emp})){msg('he-entry-msg','Funcionário não encontrado.',false);return}var existing=d.entries.find(function(x){return x.employeeId===emp&&x.date===date});if(existing){existing.hours=(Number(existing.hours)||0)+hours;if(note)existing.note=existing.note?existing.note+'; '+note:note}else d.entries.push({id:id(),employeeId:emp,date:date,hours:hours,note:note});save(d);$('he-entry-hours').value='';$('he-entry-note').value='';msg('he-entry-msg',existing?'Horas somadas ao lançamento deste funcionário e dia.':'Lançamento salvo.',true)};
+ $('he-report-view').onclick=function(){var d=load(),from=$('he-report-from').value,to=$('he-report-to').value,emp=$('he-report-employee').value;if(!from||!to||from>to){$('he-report-out').innerHTML='<p class="text-red-600 text-xs">Informe um período válido.</p>';return}var emps={};d.employees.forEach(function(e){emps[e.id]=e.name});var rows=d.entries.filter(function(x){return x.date>=from&&x.date<=to&&(emp==='ALL'||x.employeeId===emp)}).sort(function(a,b){return a.date.localeCompare(b.date)||((emps[a.employeeId]||'').localeCompare(emps[b.employeeId]||'','pt-BR'))});var totals={};rows.forEach(function(r){totals[r.employeeId]=(totals[r.employeeId]||0)+(Number(r.hours)||0)});var total=rows.reduce(function(a,r){return a+(Number(r.hours)||0)},0);var h='<div style="font-family:Arial,sans-serif;color:#0f172a"><h2 style="font-size:17px;color:#c01c28;margin:0 0 4px">Relatório de horas extras por funcionário</h2><p style="font-size:11px;color:#64748b;margin:0 0 10px">Período: '+br(from)+' a '+br(to)+(emp!=='ALL'?' • Funcionário: '+esc(emps[emp]||''):'')+' • Gerado em '+new Date().toLocaleString('pt-BR')+'</p><h3 style="font-size:13px;margin:8px 0 4px">Totais por funcionário</h3><table style="border-collapse:collapse;width:100%"><tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:left">Funcionário</th><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:right">Horas extras</th></tr>';
+  var keys=Object.keys(totals).sort(function(a,b){return (emps[a]||'').localeCompare(emps[b]||'','pt-BR')});keys.forEach(function(k){h+='<tr><td style="border:1px solid #cbd5e1;padding:5px">'+esc(emps[k]||'Funcionário removido')+'</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">'+num(totals[k])+' h</td></tr>'});h+='<tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;background:#fff7ed">TOTAL GERAL</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;background:#fff7ed">'+num(total)+' h</td></tr></table><h3 style="font-size:13px;margin:12px 0 4px">Lançamentos diários ('+rows.length+')</h3>';
+  if(rows.length){h+='<table style="border-collapse:collapse;width:100%"><tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:left">Data</th><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:left">Funcionário</th><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:right">Horas extras</th><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;text-align:left">Observação</th></tr>';rows.forEach(function(r){h+='<tr><td style="border:1px solid #cbd5e1;padding:5px">'+br(r.date)+'</td><td style="border:1px solid #cbd5e1;padding:5px">'+esc(emps[r.employeeId]||'Funcionário removido')+'</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">'+num(r.hours)+' h</td><td style="border:1px solid #cbd5e1;padding:5px">'+esc(r.note||'—')+'</td></tr>'});h+='</table>'}else h+='<p style="font-size:12px">Nenhum lançamento no período selecionado.</p>';
+  $('he-report-out').innerHTML=h+'</div>';
+ };
+ function hide(){panel.classList.add('hidden');btn.className=OFF}
+ btn.onclick=function(){['produtividade','cadastro','cultivares','manutencao','relatorios','gerar','backup'].forEach(function(n){var p=$('panel-'+n),b=$('tab-btn-'+n);if(p)p.classList.add('hidden');if(b)b.className=OFF});panel.classList.remove('hidden');btn.className=ACT;refresh()};
+ var orig=window.switchTab;window.switchTab=function(n){hide();return orig.apply(this,arguments)};
+ ['tab-btn-gerar','tab-btn-backup'].forEach(function(i){var b=$(i);if(b)b.addEventListener('click',hide)});
+ // Keep employee hour records in the regular backup file.
+ var backupScript=document.currentScript;
+ window.__gmHoursExtraBackup={key:KEY};
+})();
+
 // ===== ABA BACKUP =====
 (function(){
  var nav=document.querySelector('nav[aria-label="Navegação por abas"]');var ref=document.getElementById('panel-gerar')||document.getElementById('panel-relatorios');
@@ -3370,7 +3421,7 @@ window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;ret
  var inp='class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"';
  p.innerHTML=''
  +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Exportar dados</h2>'
- +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Gera um arquivo de backup com máquinas, metas, cultivares, produções (com lote, PMS e umidade) e manutenções. Guarde no WhatsApp, e-mail ou Drive.</p>'
+ +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Gera um arquivo de backup com máquinas, metas, cultivares, produções, manutenções, funcionários e lançamentos de horas extras. Guarde no WhatsApp, e-mail ou Drive.</p>'
  +'<button type="button" id="bk-export" class="px-4 py-2 rounded-lg text-xs font-bold bg-gm-red text-white">Exportar backup</button><div id="bk-sum" class="text-xs text-slate-600 mt-3"></div></div>'
  +'<div class="bg-white rounded-xl p-5 border border-slate-200"><h2 class="text-base font-bold text-slate-900">Importar dados</h2>'
  +'<p class="text-xs text-slate-500 mt-0.5 mb-3">Escolha um arquivo de backup gerado por este aplicativo.</p>'
@@ -3388,7 +3439,7 @@ window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;ret
  $('bk-export').addEventListener('click',function(){
   var s=st();var d=new Date();var pad=function(n){return String(n).padStart(2,'0')};
   var name='Backup_Germibras_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.json';
-  var pack={app:'germibras-pcp',version:1,exportedAt:d.toISOString(),data:s};
+  var extra={};try{extra=JSON.parse(localStorage.getItem('germibras_horas_extras_v1'))||{}}catch(e){};s.extraEmployees=Array.isArray(extra.employees)?extra.employees:[];s.extraOvertimeEntries=Array.isArray(extra.entries)?extra.entries:[];var pack={app:'germibras-pcp',version:1,exportedAt:d.toISOString(),data:s};
   if(window.AndroidApp&&AndroidApp.shareFile)AndroidApp.shareFile(name,'application/json',JSON.stringify(pack));else{var bl=new Blob([JSON.stringify(pack)],{type:'application/json'});var u=URL.createObjectURL(bl);var l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();setTimeout(function(){URL.revokeObjectURL(u)},1000)}});
  function uniqBy(a,k){var o={};a.forEach(function(x){o[x[k]]=x});return Object.keys(o).map(function(i){return o[i]})}
  $('bk-file').addEventListener('change',function(ev){
@@ -3399,7 +3450,7 @@ window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;ret
     var mode=$('bk-mode').value;
     if(mode==='replace'&&!confirm('Substituir TODOS os dados atuais pelos do arquivo?')){return}
     var cur=st();var out;
-    if(mode==='replace'){out={cultivars:d.cultivars||[],machines:d.machines||[],productions:d.productions||[],maintenances:d.maintenances||[]}}
+    if(mode==='replace'){out={cultivars:d.cultivars||[],machines:d.machines||[],productions:d.productions||[],maintenances:d.maintenances||[]};localStorage.setItem('germibras_horas_extras_v1',JSON.stringify({employees:d.extraEmployees||[],entries:d.extraOvertimeEntries||[]}))}
     else{
      var ids={};(cur.machines||[]).forEach(function(m){ids[m.id]=1});
      var cv={};(cur.cultivars||[]).concat(d.cultivars||[]).forEach(function(c){cv[c]=1});
@@ -3407,6 +3458,8 @@ window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;ret
       machines:(cur.machines||[]).concat((d.machines||[]).filter(function(m){return !ids[m.id]})),
       productions:uniqBy((d.productions||[]).concat(cur.productions||[]),'id'),
       maintenances:uniqBy((d.maintenances||[]).concat(cur.maintenances||[]),'id')};
+     var exCur={};try{exCur=JSON.parse(localStorage.getItem('germibras_horas_extras_v1'))||{}}catch(e){};
+     localStorage.setItem('germibras_horas_extras_v1',JSON.stringify({employees:uniqBy((d.extraEmployees||[]).concat(exCur.employees||[]),'id'),entries:uniqBy((d.extraOvertimeEntries||[]).concat(exCur.entries||[]),'id')}));
     }
     localStorage.setItem(KEY,JSON.stringify(out));
     msg('bk-msg','Importado com sucesso: '+out.machines.length+' máquina(s), '+out.productions.length+' produção(ões), '+out.maintenances.length+' manutenção(ões). Recarregando...',true);
@@ -3417,7 +3470,7 @@ window.switchTab=function(n){panel.classList.add('hidden');btn.className=OFF;ret
   window.__gmChangePass(o,n).then(function(ok){if(ok){msg('ps-msg','Senha alterada.',true);$('ps-old').value='';$('ps-new').value=''}else msg('ps-msg','Senha atual incorreta.',false)})});
  $('ps-out').addEventListener('click',function(){window.__gmLogout()});
  btn.addEventListener('click',function(){
-  ['produtividade','cadastro','cultivares','manutencao','relatorios','gerar'].forEach(function(n){var q=$('panel-'+n),b=$('tab-btn-'+n);if(q)q.classList.add('hidden');if(b)b.className=OFF});
+  ['produtividade','cadastro','cultivares','manutencao','relatorios','gerar','hora-extras'].forEach(function(n){var q=$('panel-'+n),b=$('tab-btn-'+n);if(q)q.classList.add('hidden');if(b)b.className=OFF});
   p.classList.remove('hidden');btn.className=ACT;sum()});
  var orig=window.switchTab;window.switchTab=function(n){p.classList.add('hidden');btn.className=OFF;return orig.apply(this,arguments)};
  var gb=$('tab-btn-gerar');if(gb)gb.addEventListener('click',function(){p.classList.add('hidden');btn.className=OFF});

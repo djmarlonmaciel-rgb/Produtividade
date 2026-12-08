@@ -2160,8 +2160,10 @@
         const scopeMs = selM === "ALL" ? state.machines : state.machines.filter((m) => m.id === selM);
         const rows = scopeMs.map((m) => {
           const meta = getMachineDayMeta(m.id, dayStr);
-          const goal = meta.goal || (meta.produced === 0 ? (Number(m.dailyGoal)||0) : 0);
-          return { m: m, produced: meta.produced, goal: goal, pct: goal > 0 ? (meta.produced / goal) * 100 : 0 };
+          // Show the full daily target configured for this machine. Production
+          // reduces the remaining amount; it must not shrink the target itself.
+          const goal = Math.max(0, Number(m.dailyGoal)||0);
+          return { m: m, produced: meta.produced, goal: goal, remaining: Math.max(0, goal-meta.produced), pct: goal > 0 ? (meta.produced / goal) * 100 : 0 };
         });
         const byUnit = {};
         rows.forEach((r) => {
@@ -2175,7 +2177,7 @@
             <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(r.m.code)} — ${escapeHtml(r.m.name)}</div>
             <div class="mt-1 tabular-nums"><span class="text-xl font-extrabold text-slate-900">${formatNum(r.produced)}</span> <span class="text-xs text-slate-500">${escapeHtml(r.m.unit)} de ${formatNum(r.goal)}</span></div>
             <div class="h-2 mt-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-gradient-to-r from-gm-orange to-gm-limeDark" style="width:${Math.min(100, r.pct)}%"></div></div>
-            <div class="text-xs font-bold text-gm-orange mt-1 tabular-nums">${formatPct(r.pct)}</div>
+            <div class="text-xs font-bold text-gm-orange mt-1 tabular-nums">${formatPct(r.pct)} • faltam ${formatNum(r.remaining)} ${escapeHtml(r.m.unit)}</div>
           </div>`).join("");
         const totals = Object.keys(byUnit).map((u) => {
           const t = byUnit[u];

@@ -3089,7 +3089,7 @@ panel.innerHTML=''
 +'<p class="text-xs text-slate-500 mt-0.5 mb-4">Escolha tipo, visão, período, máquina e cultivar. Depois gere o PDF e compartilhe.</p>'
 +'<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">'
 +fld('Tipo','<select id="gr-type" '+sel+'><option value="ambos">Produtividade + Manutenção</option><option value="prod">Somente Produtividade</option><option value="manut">Somente Manutenção</option></select>')
-+fld('Visão','<select id="gr-view" '+sel+'><option value="ambos">Por máquina + por cultivar</option><option value="maq">Somente por máquina</option><option value="cult">Somente por cultivar</option><option value="pms">PMS e umidade (por máquina e produção)</option></select>')
++fld('Visão','<select id="gr-view" '+sel+'><option value="ambos">Por máquina + por cultivar</option><option value="maq">Somente por máquina</option><option value="cult">Somente por cultivar</option><option value="pms">PMS e umidade (por máquina e produção)</option><option value="extra">Horas extras por máquina</option></select>')
 +fld('Máquina','<select id="gr-machine" '+sel+'></select>')
 +fld('Cultivar','<select id="gr-cult" '+sel+'></select>')
 +fld('Lote (da cultivar)','<select id="gr-lot" '+sel+'></select>')
@@ -3262,6 +3262,23 @@ function humidityTd(prod,value){
  return '<td '+style+'>'+fx(v,1)+(bad?' • FORA DA FAIXA':'')+'</td>';
 }
 function dtb(s){return s?br(s)+' '+s.slice(11,16):''}
+function buildOvertime(st,from,to,mid){
+ var machines=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid});
+ var rows=machines.map(function(m){var minutes=0,count=0;
+  (st.productions||[]).filter(function(p){return p.machineId===m.id&&Math.max(0,Number(p.overtimeMinutes)||0)>0}).forEach(function(p){
+   var days=Object.keys(reportDayMinutes(p)).filter(function(d){return d.indexOf('_ot')<0});
+   var day=days.length?days[days.length-1]:(p.startDt||'').slice(0,10);
+   if(day>=from&&day<=to){minutes+=Math.max(0,Number(p.overtimeMinutes)||0);count++;}
+  });
+  return {machine:m,minutes:minutes,count:count};
+ });
+ var total=rows.reduce(function(a,r){return a+r.minutes},0),n=rows.reduce(function(a,r){return a+r.count},0);
+ var h=H('Horas extras por máquina','#c01c28')+'<p style="font-size:11px;color:#64748b;margin:0 0 7px">Total de horas extras registradas nos lançamentos de produtividade no período selecionado.</p><table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th><th '+TH+'>Horas extras (h)</th><th '+TH+'>Lançamentos com hora extra</th></tr>';
+ rows.forEach(function(r){h+='<tr><td '+TD+'>'+esc(r.machine.code)+' — '+esc(r.machine.name)+'</td><td '+TD+'>'+num(r.minutes/60)+'</td><td '+TD+'>'+r.count+'</td></tr>'});
+ h+='<tr><td '+TB+'>TOTAL GERAL</td><td '+TB+'>'+num(total/60)+'</td><td '+TB+'>'+n+'</td></tr></table>';
+ return h;
+}
+
 function buildPms(data,from,to,cult,wd){
  var h='';
  var rows=[];
@@ -3293,6 +3310,7 @@ function build(){
  var lot=$('gr-lot').value||'ALL';var data=calc(st,from,to,mid,cult,wd,lot);
  var titulo=type==='prod'?'Produtividade':type==='manut'?'Manutenção':'Produtividade e Manutenção';
  var h='<div style="font-family:Arial,sans-serif;color:#0f172a"><h1 style="color:#c01c28;margin:0;font-size:20px">GERMIBRAS Sementes</h1><div style="font-size:12px;color:#475569;margin-bottom:10px">Relatório de '+titulo+' • Período: '+br(from)+' a '+br(to)+' • Dias úteis (seg–sex): <b>'+wd+'</b>'+(wd!==auto?' (ajustado manualmente; calendário: '+auto+')':'')+(cult!=='ALL'?' • Cultivar: <b>'+esc(cult)+'</b>':'')+(lot!=='ALL'?' • Lote: <b>'+esc(lot)+'</b>':'')+' • Gerado em '+new Date().toLocaleString('pt-BR')+'</div>';
+ if(view==='extra'){h+=buildOvertime(st,from,to,mid);return h+'</div>'}
  if(pmsOnly){h+=buildPms(data,from,to,cult,wd);return h+'</div>'}
  if(mid==='ALL'||view!=='cult')h+=tblMachines(data,type,wd,mid==='ALL'?'TOTAL — Todas as máquinas':'Resumo da máquina');
  if(type!=='manut'&&view!=='maq')h+=tblCultGeneral(data,wd,'GERAL por cultivar'+(mid==='ALL'?' — todas as máquinas':''));

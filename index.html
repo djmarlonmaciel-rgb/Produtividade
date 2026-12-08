@@ -1691,6 +1691,29 @@
         return { produced, minutes, goal };
       }
 
+      function productionGoalPercent(prod, machine) {
+        if (!prod || !machine || !prod.startDt) return 0;
+        const ownDays = productionDayContributions(prod);
+        const dailyRate = Math.max(0, Number(machine.dailyGoal)||0) / 8;
+        let allocatedGoal = 0;
+        const machineItems = (state.productions || []).filter(x => x.machineId === machine.id);
+        Object.keys(ownDays).forEach(day => {
+          let totalBase = 0;
+          machineItems.forEach(item => {
+            const part = productionDayContributions(item)[day];
+            if (!part) return;
+            totalBase += Math.max(0, (Number(part.minutes)||0) - Math.max(0, Number(part.overtimeMinutes)||0));
+          });
+          const own = ownDays[day];
+          const ownOt = Math.max(0, Number(own.overtimeMinutes)||0);
+          const ownBase = Math.max(0, (Number(own.minutes)||0) - ownOt);
+          const regularScale = totalBase > 480 ? 480 / totalBase : 1;
+          allocatedGoal += dailyRate * (ownBase * regularScale + ownOt) / 60;
+        });
+        const qty = Math.max(0, Number(prod.qty)||0);
+        return allocatedGoal > 0 ? qty / allocatedGoal * 100 : 0;
+      }
+
       function dailyGoalForCultivar(machine, cultivar) {
         if (!machine) return 0;
         const goals = machine.cultGoals || {};
@@ -2244,10 +2267,7 @@
           const m = getMachine(p.machineId);
           const mLabel = m ? `${m.code} — ${m.name}` : "Máquina removida";
           const unit = m ? m.unit : "";
-          const pDay = p.startDt ? p.startDt.slice(0, 10) : "";
-          const dayMeta = m ? getMachineDayMeta(m.id, pDay) : { produced: 0, minutes: 0 };
-          const itemGoal = m ? (dayMeta.goal || Number(m.dailyGoal)||0) : 0;
-          const pctItem = itemGoal > 0 ? (dayMeta.produced / itemGoal) * 100 : 0;
+          const pctItem = m ? productionGoalPercent(p, m) : 0;
 
           return `
             <tr class="hover:bg-slate-50/80 transition">

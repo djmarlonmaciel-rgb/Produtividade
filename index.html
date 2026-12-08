@@ -1498,7 +1498,22 @@
         const normalized=normalizeProductionLots({lots});
         prodLotInputs().forEach((f,i)=>{const x=normalized[i]||{lot:"",bagName:"",bagWeight:""};f.lot.value=x.lot||"";});
         syncProdBagSelects(normalized);
-        prodLotInputs().forEach((f,i)=>{const x=normalized[i]||{};if(x.bagName)f.bag.value=x.bagName;syncProdBagWeight(i+1);if(x.bagWeight!=null&&!f.bag.value)f.weight.value=x.bagWeight;});
+        prodLotInputs().forEach((f,i)=>{
+          const x=normalized[i]||{};
+          if(x.bagName && x.bagWeight!=="" && x.bagWeight!=null){
+            const key=JSON.stringify([x.bagName,Number(x.bagWeight)]);
+            if(!Array.from(f.bag.options).some(o=>o.value===key)){
+              const option=document.createElement("option");
+              option.value=key;option.textContent=`${x.bagName} — ${formatNum(Number(x.bagWeight))} kg (salva no lançamento)`;
+              f.bag.appendChild(option);
+            }
+            f.bag.value=key;
+            f.weight.value=Number(x.bagWeight);
+          }else{
+            f.bag.value="";
+            syncProdBagWeight(i+1);
+          }
+        });
       }
       function getLotsDisplay(p) {
         return normalizeProductionLots(p).filter(x=>x.lot||x.bagName).map((x,i)=>`Lote ${i+1}: ${x.lot||"—"}${x.bagName?` • ${x.bagName}${x.bagWeight?` (${formatNum(x.bagWeight)} kg)`:""}`:""}`).join("; ")||"—";
@@ -1658,31 +1673,21 @@
 
       function getMachineDayMeta(machineId, day, extraProd, excludeId) {
         let produced = 0, baseMinutes = 0, overtimeMinutes = 0;
-        const cultivarMinutes = {};
         const items = (state.productions || []).filter(p => p.machineId === machineId && (!excludeId || p.id !== excludeId));
         if (extraProd) items.push(extraProd);
         items.forEach(p => {
           const contribution = productionDayContributions(p)[day];
           if (!contribution) return;
           produced += contribution.qty;
-          const cv = p.cultivar || "";
-          if (!cultivarMinutes[cv]) cultivarMinutes[cv] = { base: 0, overtime: 0 };
           const extra = Math.max(0, Number(contribution.overtimeMinutes)||0);
-          const base = Math.max(0, (Number(contribution.minutes)||0) - extra);
-          cultivarMinutes[cv].base += base;
-          cultivarMinutes[cv].overtime += extra;
-          baseMinutes += base;
+          baseMinutes += Math.max(0, (Number(contribution.minutes)||0) - extra);
           overtimeMinutes += extra;
         });
-        // A machine's regular target cannot exceed one 8-hour workday; overtime
-        // is added on top, with the corresponding cultivar rate preserved.
-        const regularScale = baseMinutes > 480 ? 480 / baseMinutes : 1;
-        let goal = 0;
-        Object.keys(cultivarMinutes).forEach(cv => {
-          const parts = cultivarMinutes[cv];
-          goal += hourlyGoal(getMachine(machineId), cv) * ((parts.base * regularScale + parts.overtime) / 60);
-        });
-        const minutes = Math.min(480, baseMinutes) + overtimeMinutes;
+        // Daily progress is measured against the machine's own target from
+        // Machines & Goals; hours above 8 are added as overtime quota.
+        const regularMinutes = Math.min(480, baseMinutes);
+        const minutes = regularMinutes + overtimeMinutes;
+        const goal = hourlyGoal(getMachine(machineId)) * minutes / 60;
         return { produced, minutes, goal };
       }
 
@@ -2616,9 +2621,6 @@
       };
 
       function getMachineReportRow(m, refDateStr, refMonthStr) {
-        const dayProds = state.productions.filter((p) =>
-          p.machineId === m.id && p.startDt && p.startDt.slice(0, 10) === refDateStr
-        );
         const monthProds = state.productions.filter((p) =>
           p.machineId === m.id && getMonthFromDateStr(p.startDt) === refMonthStr
         );
@@ -3090,6 +3092,26 @@ function sum(a,k){return a.reduce(function(s,x){return s+(Number(x[k])||0)},0)}
 function srt(a,b){return (a.startDt||'')<(b.startDt||'')?-1:1}
 function wlist(from,to){var r=[],a=new Date(from+'T12:00:00'),b=new Date(to+'T12:00:00');for(var d=new Date(a);d<=b;d.setDate(d.getDate()+1)){var w=d.getDay();if(w!==0&&w!==6)r.push(iso(d))}return r}
 function wdays(from,to){return wlist(from,to).length}
+function reportDayMinutes(p){
+ var out={},st=p.startDt||'',en=p.endDt||'';if(!st)return out;
+ var start=new Date(st),end=en?new Date(en):new Date(st);
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<start)return out;
+ var cur=new Date(start);cur.setHours(0,0,0,0);var last=new Date(end);last.setHours(0,0,0,0);
+ while(cur<=last){var day=iso(cur),dow=cur.getDay(),mins=0;
+  if(dow>=1&&dow<=5){var a=new Date(cur);a.setHours(7,30,0,0);var b=new Date(cur);b.setHours(17,30,0,0);var overlap=Math.max(0,Math.min(end.getTime(),b.getTime())-Math.max(start.getTime(),a.getTime()))/60000;mins=Math.min(480,Math.max(0,overlap-Math.max(0,Number(p.lunchMinutes==null?90:p.lunchMinutes)||0)));}
+  else if(dow===6&&p.countSaturday&&p.saturdayStart&&p.saturdayEnd){var q=p.saturdayStart.split(':').map(Number),r=p.saturdayEnd.split(':').map(Number);mins=Math.min(480,Math.max(0,r[0]*60+r[1]-q[0]*60-q[1]-(Number(p.saturdayLunchMinutes)||0)));}
+  else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number);mins=Math.min(480,Math.max(0,r[0]*60+r[1]-q[0]*60-q[1]-(Number(p.sundayLunchMinutes)||0)));}
+  out[day]=mins;cur.setDate(cur.getDate()+1);
+ }
+ var ot=Math.max(0,Number(p.overtimeMinutes)||0),days=Object.keys(out),base=days.reduce(function(a,d){return a+out[d]},0);
+ if(ot&&days.length){var lastDay=days[days.length-1];out[lastDay]+=ot;out[lastDay+'_ot']=ot;}
+ return out;
+}
+function reportAllocations(p){var mins=reportDayMinutes(p),days=Object.keys(mins).filter(function(d){return d.indexOf('_ot')<0}),total=days.reduce(function(a,d){return a+mins[d]},0),q=Math.max(0,Number(p.qty)||0),out={};
+ if(!days.length)return out;
+ if(total<=0){out[(p.startDt||'').slice(0,10)]=q;return out;}
+ days.forEach(function(d){out[d]=q*mins[d]/total});return out;
+}
 function monthWd(date){var y=Number((date||'').slice(0,4)),m=Number((date||'').slice(5,7)),n=new Date(y,m,0).getDate(),c=0;for(var d=1;d<=n;d++){var w=new Date(y,m-1,d).getDay();if(w!==0&&w!==6)c++}return c}
 function cultNames(st){var o={};(st.cultivars||[]).forEach(function(c){o[c]=1});(st.productions||[]).forEach(function(p){if(p.cultivar)o[p.cultivar]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt-BR')})}
 
@@ -3115,16 +3137,16 @@ function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
  var ms=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid}),mwd=monthWd(from);
  return ms.map(function(m){
   var cg=m.cultGoals||{};
-  var ps=(st.productions||[]).filter(function(p){var d=(p.startDt||'').slice(0,10);return p.machineId===m.id&&d>=from&&d<=to&&(cult==='ALL'||p.cultivar===cult)&&(lot==='ALL'||window.normalizeProductionLots(p).some(function(x){return x.lot===lot}))}).sort(srt);
+  var all=(st.productions||[]).filter(function(p){return p.machineId===m.id&&(cult==='ALL'||p.cultivar===cult)&&(lot==='ALL'||window.normalizeProductionLots(p).some(function(x){return x.lot===lot}))});
+  var ps=[];all.forEach(function(p){var alloc=reportAllocations(p),part=Object.keys(alloc).filter(function(d){return d>=from&&d<=to}).reduce(function(a,d){return a+alloc[d]},0);if(part>0){var copy=Object.assign({},p);copy.reportQty=part;ps.push(copy);}});ps.sort(srt);
   var mn=(st.maintenances||[]).filter(function(x){var d=x.day||(x.startDt||'').slice(0,10);return x.machineId===m.id&&d>=from&&d<=to}).sort(srt);
-  var q=sum(ps,'qty'),grossOp=sum(ps,'durationMinutes'),mt=mn.reduce(function(a,x){return a+(x.status==='Concluída'?(Number(x.durationMinutes)||0):0)},0);
+  var q=sum(ps,'reportQty'),grossOp=sum(ps,'durationMinutes'),mt=mn.reduce(function(a,x){return a+(x.status==='Concluída'?(Number(x.durationMinutes)||0):0)},0);
   var op=Math.max(0,grossOp-mt),factor=grossOp>0?op/grossOp:0;
   ps.forEach(function(p){p.reportDurationMinutes=Math.round((Number(p.durationMinutes)||0)*factor)});
-  var daily=cult==='ALL'?(Number(m.dailyGoal)||0):(Number(cg[cult])||0);
-  var goal=daily*wd,monthlyGoal=daily*mwd;
+  var daily=Number(m.dailyGoal)||0,goal=daily*wd,monthlyGoal=daily*mwd;
   var names={};cultNames(st).forEach(function(c){names[c]=1});
   var cs=Object.keys(names).filter(function(c){return cult==='ALL'||c===cult}).map(function(c){
-   var cp=ps.filter(function(p){return p.cultivar===c});var cq=sum(cp,'qty');var dg=Number(cg[c])||0;var g=dg*wd,mg=dg*mwd;
+   var cp=ps.filter(function(p){return p.cultivar===c}),cq=sum(cp,'reportQty'),dg=Number(cg[c])||daily,g=dg*wd,mg=dg*mwd;
    return {name:c,q:cq,op:sum(cp,'reportDurationMinutes'),dg:dg,goal:g,monthlyGoal:mg,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
   return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,daily:daily,goal:goal,monthlyGoal:monthlyGoal,pc:goal>0?q/goal*100:0,cs:cs};
  });
@@ -3170,7 +3192,7 @@ function pageMachine(d,type,wd,pb){
   h+='<h3 style="font-size:13px;margin:8px 0 4px">Registros de produção ('+d.ps.length+')</h3>';
   if(!d.ps.length)h+='<p style="font-size:12px">Nenhum registro no período.</p>';else{
    h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Cultivar</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Situação</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';
-   d.ps.forEach(function(p){h+='<tr><td '+TD+'>'+br(p.startDt)+' '+esc((p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(p.cultivar)+'</td><td '+TD+'>'+esc(window.getLotsDisplay(p))+'</td><td '+TD+'>'+esc(p.treatment)+'</td><td '+TD+'>'+esc(p.status||'Concluído')+'</td><td '+TD+'>'+num(p.qty)+' '+esc(m.unit)+'</td><td '+TD+'>'+mins(p.reportDurationMinutes==null?p.durationMinutes:p.reportDurationMinutes)+'</td><td '+TD+'>'+esc(p.obs||'—')+'</td></tr>'});
+   d.ps.forEach(function(p){h+='<tr><td '+TD+'>'+br(p.startDt)+' '+esc((p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(p.cultivar)+'</td><td '+TD+'>'+esc(window.getLotsDisplay(p))+'</td><td '+TD+'>'+esc(p.treatment)+'</td><td '+TD+'>'+esc(p.status||'Concluído')+'</td><td '+TD+'>'+num(p.reportQty==null?p.qty:p.reportQty)+' '+esc(m.unit)+'</td><td '+TD+'>'+mins(p.reportDurationMinutes==null?p.durationMinutes:p.reportDurationMinutes)+'</td><td '+TD+'>'+esc(p.obs||'—')+'</td></tr>'});
    h+='</table>';}
  }
  if(type!=='prod'){
@@ -3195,7 +3217,7 @@ function pageCult(name,data,wd){
  h+='</table><h3 style="font-size:13px;margin:8px 0 4px">Registros ('+recs.length+')</h3>';
  if(recs.length){recs.sort(function(a,b){return srt(a.p,b.p)});
   h+='<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Início</th><th '+TH+'>Máquina</th><th '+TH+'>Lote</th><th '+TH+'>Tratamento</th><th '+TH+'>Qtd.</th><th '+TH+'>Duração</th><th '+TH+'>Observações</th></tr>';
-  recs.forEach(function(r){h+='<tr><td '+TD+'>'+br(r.p.startDt)+' '+esc((r.p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(r.m.code)+'</td><td '+TD+'>'+esc(window.getLotsDisplay(r.p))+'</td><td '+TD+'>'+esc(r.p.treatment)+'</td><td '+TD+'>'+num(r.p.qty)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+mins(r.p.reportDurationMinutes==null?r.p.durationMinutes:r.p.reportDurationMinutes)+'</td><td '+TD+'>'+esc(r.p.obs||'—')+'</td></tr>'});
+  recs.forEach(function(r){h+='<tr><td '+TD+'>'+br(r.p.startDt)+' '+esc((r.p.startDt||'').slice(11,16))+'</td><td '+TD+'>'+esc(r.m.code)+'</td><td '+TD+'>'+esc(window.getLotsDisplay(r.p))+'</td><td '+TD+'>'+esc(r.p.treatment)+'</td><td '+TD+'>'+num(r.p.reportQty==null?r.p.qty:r.p.reportQty)+' '+esc(r.m.unit)+'</td><td '+TD+'>'+mins(r.p.reportDurationMinutes==null?r.p.durationMinutes:r.p.reportDurationMinutes)+'</td><td '+TD+'>'+esc(r.p.obs||'—')+'</td></tr>'});
   h+='</table>'}
  return h+'</div>';
 }

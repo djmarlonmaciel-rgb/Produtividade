@@ -1647,10 +1647,16 @@
             minutes = Math.min(480,Math.max(0,overlap-lunch));
           } else if (dow === 6 && prod.countSaturday && prod.saturdayStart && prod.saturdayEnd) {
             const [sh,sm]=prod.saturdayStart.split(":").map(Number),[eh,em]=prod.saturdayEnd.split(":").map(Number);
-            minutes=Math.min(480,Math.max(0,eh*60+em-sh*60-sm-(Number(prod.saturdayLunchMinutes)||0)));
+            const shiftStart=new Date(cursor); shiftStart.setHours(sh,sm,0,0);
+            const shiftEnd=new Date(cursor); shiftEnd.setHours(eh,em,0,0);
+            const overlap=Math.max(0,Math.min(end.getTime(),shiftEnd.getTime())-Math.max(start.getTime(),shiftStart.getTime()))/60000;
+            minutes=Math.min(480,Math.max(0,overlap-(overlap>0?(Number(prod.saturdayLunchMinutes)||0):0)));
           } else if (dow === 0 && prod.countSunday && prod.sundayStart && prod.sundayEnd) {
             const [sh,sm]=prod.sundayStart.split(":").map(Number),[eh,em]=prod.sundayEnd.split(":").map(Number);
-            minutes=Math.min(480,Math.max(0,eh*60+em-sh*60-sm-(Number(prod.sundayLunchMinutes)||0)));
+            const shiftStart=new Date(cursor); shiftStart.setHours(sh,sm,0,0);
+            const shiftEnd=new Date(cursor); shiftEnd.setHours(eh,em,0,0);
+            const overlap=Math.max(0,Math.min(end.getTime(),shiftEnd.getTime())-Math.max(start.getTime(),shiftStart.getTime()))/60000;
+            minutes=Math.min(480,Math.max(0,overlap-(overlap>0?(Number(prod.sundayLunchMinutes)||0):0)));
           }
           byDay[day] = minutes;
           cursor.setDate(cursor.getDate()+1);
@@ -3121,8 +3127,8 @@ function reportDayMinutes(p){
  var cur=new Date(start);cur.setHours(0,0,0,0);var last=new Date(end);last.setHours(0,0,0,0);
  while(cur<=last){var day=iso(cur),dow=cur.getDay(),mins=0;
   if(dow>=1&&dow<=5){var a=new Date(cur);a.setHours(7,30,0,0);var b=new Date(cur);b.setHours(17,30,0,0);var overlap=Math.max(0,Math.min(end.getTime(),b.getTime())-Math.max(start.getTime(),a.getTime()))/60000;mins=Math.min(480,Math.max(0,overlap-Math.max(0,Number(p.lunchMinutes==null?90:p.lunchMinutes)||0)));}
-  else if(dow===6&&p.countSaturday&&p.saturdayStart&&p.saturdayEnd){var q=p.saturdayStart.split(':').map(Number),r=p.saturdayEnd.split(':').map(Number);mins=Math.min(480,Math.max(0,r[0]*60+r[1]-q[0]*60-q[1]-(Number(p.saturdayLunchMinutes)||0)));}
-  else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number);mins=Math.min(480,Math.max(0,r[0]*60+r[1]-q[0]*60-q[1]-(Number(p.sundayLunchMinutes)||0)));}
+  else if(dow===6&&p.countSaturday&&p.saturdayStart&&p.saturdayEnd){var q=p.saturdayStart.split(':').map(Number),r=p.saturdayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ov=Math.max(0,Math.min(end.getTime(),sb.getTime())-Math.max(start.getTime(),sa.getTime()))/60000;mins=Math.min(480,Math.max(0,ov-(ov>0?(Number(p.saturdayLunchMinutes)||0):0)));}
+  else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ov=Math.max(0,Math.min(end.getTime(),sb.getTime())-Math.max(start.getTime(),sa.getTime()))/60000;mins=Math.min(480,Math.max(0,ov-(ov>0?(Number(p.sundayLunchMinutes)||0):0)));}
   out[day]=mins;cur.setDate(cur.getDate()+1);
  }
  var ot=Math.max(0,Number(p.overtimeMinutes)||0),days=Object.keys(out),base=days.reduce(function(a,d){return a+out[d]},0);

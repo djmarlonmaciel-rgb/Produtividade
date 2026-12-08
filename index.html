@@ -2659,7 +2659,9 @@
 
         const dayMeta = getMachineDayMeta(m.id, refDateStr);
         const dailyProduced = dayMeta.produced;
-        const dailyGoal = dayMeta.goal || (dailyProduced === 0 ? (Number(m.dailyGoal)||0) : 0);
+        // Match “Produção por Máquina no Dia”: keep the configured full-day
+        // target and compare it with only the quantity allocated to this date.
+        const dailyGoal = Math.max(0, Number(m.dailyGoal)||0);
         const dailyPct = dailyGoal > 0 ? (dailyProduced / dailyGoal) * 100 : 0;
 
         const monthlyProduced = (state.productions || []).filter(p => p.machineId === m.id).reduce((sum, p) => {

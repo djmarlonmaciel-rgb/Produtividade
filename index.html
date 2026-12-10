@@ -365,9 +365,13 @@
             <div>
               <label for="prod-lunch" class="block text-xs font-semibold text-slate-700 mb-1">Almoço (min) — padrão 90</label>
               <input type="number" id="prod-lunch" min="0" step="5" value="90" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
-              <label for="prod-overtime-hours" class="block text-xs font-semibold text-slate-700 mt-2 mb-1">Hora extra (horas)</label>
-              <input type="number" id="prod-overtime-hours" min="0" step="0.25" value="0" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
-              <p class="text-[10px] text-slate-500 mt-0.5">Somada à duração calculada (ex.: 1,5 = 1h30).</p>
+              <div class="flex items-center justify-between gap-2 mt-2 mb-1">
+                <label for="prod-overtime-hours" class="block text-xs font-semibold text-slate-700">Hora extra total (horas)</label>
+                <button type="button" onclick="addProdOvertimePeriod()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gm-red hover:bg-gm-redDark text-white">+ Período</button>
+              </div>
+              <input type="number" id="prod-overtime-hours" min="0" step="0.01" value="0" readonly aria-readonly="true" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-100 border border-slate-300 rounded-lg cursor-not-allowed" />
+              <div id="prod-overtime-periods-list" class="space-y-2 mt-2"></div>
+              <p class="text-[10px] text-slate-500 mt-0.5">Adicione um período para cada dia/trecho de hora extra. O total é somado automaticamente e a meta é atribuída às datas dos períodos.</p>
               <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-700">
                 <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="prod-count-saturday" onchange="updateWeekendTimeFields(); updateProdCalcPreview()" class="rounded border-slate-300 text-gm-orange focus:ring-gm-orange" /> Contar sábado</label>
                 <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="prod-count-sunday" onchange="updateWeekendTimeFields(); updateProdCalcPreview()" class="rounded border-slate-300 text-gm-orange focus:ring-gm-orange" /> Contar domingo</label>
@@ -1525,6 +1529,8 @@
       window.syncProdBagSelects=syncProdBagSelects;
 
       let prodControls = [];
+      let prodOvertimePeriods = [];
+      let prodOvertimeLegacyMinutes = 0;
 
       function nextControlDt() {
         if (prodControls.length) {
@@ -1616,10 +1622,74 @@
         return Number.isFinite(v) && v >= 0 ? v : 0;
       }
 
-      function getProdOvertimeMinutes() {
+      function renderProdOvertimePeriods() {
+        const box = document.getElementById("prod-overtime-periods-list");
+        if (!box) return;
+        if (!prodOvertimePeriods.length) {
+          box.innerHTML = '<p class="text-[10px] text-slate-500">Nenhum período cadastrado. Toque em “+ Período” para adicionar.</p>';
+          return;
+        }
+        box.innerHTML = prodOvertimePeriods.map((item, i) => `
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end bg-white border border-slate-200 rounded-lg p-2">
+            <div class="col-span-2 sm:col-span-2"><label class="block text-[10px] text-slate-500 mb-0.5">Início — período ${i+1}</label><input type="datetime-local" value="${escapeHtml(item.startDt||"")}" onchange="updateProdOvertimePeriod(${i},'startDt',this.value)" class="tabular-nums w-full px-2 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md" /></div>
+            <div class="col-span-2 sm:col-span-2"><label class="block text-[10px] text-slate-500 mb-0.5">Término — período ${i+1}</label><input type="datetime-local" value="${escapeHtml(item.endDt||"")}" onchange="updateProdOvertimePeriod(${i},'endDt',this.value)" class="tabular-nums w-full px-2 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md" /></div>
+            <button type="button" onclick="removeProdOvertimePeriod(${i})" class="text-xs font-semibold text-red-700 py-1.5">Remover</button>
+          </div>`).join("");
+      }
+
+      function refreshProdOvertimeTotal() {
+        let minutes = 0;
+        prodOvertimePeriods.forEach(item => {
+          if (!item.startDt || !item.endDt) return;
+          const start = new Date(item.startDt), end = new Date(item.endDt);
+          if (Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && end > start) minutes += Math.round((end.getTime()-start.getTime())/60000);
+        });
+        const total = prodOvertimePeriods.length ? minutes : prodOvertimeLegacyMinutes;
         const el = document.getElementById("prod-overtime-hours");
-        const hours = el ? Number(el.value) : 0;
-        return Number.isFinite(hours) && hours > 0 ? Math.round(hours * 60) : 0;
+        if (el) el.value = (total/60).toFixed(2);
+        return total;
+      }
+
+      window.addProdOvertimePeriod = function () {
+        // Once new dated entries are used, the old date-free total is retired.
+        prodOvertimeLegacyMinutes = 0;
+        prodOvertimePeriods.push({ startDt: "", endDt: "" });
+        renderProdOvertimePeriods(); refreshProdOvertimeTotal(); updateProdCalcPreview();
+      };
+      window.updateProdOvertimePeriod = function (i, field, value) {
+        if (prodOvertimePeriods[i]) { prodOvertimePeriods[i][field] = value; refreshProdOvertimeTotal(); updateProdCalcPreview(); }
+      };
+      window.removeProdOvertimePeriod = function (i) {
+        prodOvertimePeriods.splice(i,1); renderProdOvertimePeriods(); refreshProdOvertimeTotal(); updateProdCalcPreview();
+      };
+
+      function getProdOvertimeMinutes() {
+        return refreshProdOvertimeTotal();
+      }
+
+      function productionOvertimeByDay(prod, fallbackDay) {
+        const minutesByDay = {};
+        const periods = Array.isArray(prod.overtimePeriods) ? prod.overtimePeriods : [];
+        const addInterval = (startText, endText) => {
+          if (!startText || !endText) return false;
+          const start = new Date(startText), end = new Date(endText);
+          if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return false;
+          const cursor = new Date(start); cursor.setHours(0,0,0,0);
+          const last = new Date(end); last.setHours(0,0,0,0);
+          while (cursor <= last) {
+            const day = `${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,"0")}-${String(cursor.getDate()).padStart(2,"0")}`;
+            const dayStart = new Date(cursor), dayEnd = new Date(cursor); dayEnd.setDate(dayEnd.getDate()+1);
+            const part = Math.max(0,Math.min(end.getTime(),dayEnd.getTime())-Math.max(start.getTime(),dayStart.getTime()))/60000;
+            if (part > 0) minutesByDay[day] = (minutesByDay[day]||0)+part;
+            cursor.setDate(cursor.getDate()+1);
+          }
+          return true;
+        };
+        if (periods.length) { periods.forEach(item => addInterval(item.startDt,item.endDt)); return minutesByDay; }
+        if (addInterval(prod.overtimeStartDt||"",prod.overtimeEndDt||"")) return minutesByDay;
+        const legacy = Math.max(0,Number(prod.overtimeMinutes)||0);
+        if (legacy > 0 && fallbackDay) minutesByDay[fallbackDay] = legacy;
+        return minutesByDay;
       }
 
       // Split a finished production's quantity across dates in proportion to
@@ -1631,8 +1701,10 @@
         if (!startText) return {};
         const startDate = startText.slice(0, 10);
         if ((prod.status || "Concluído") !== "Concluído" || !prod.endDt) {
-          const overtime = Math.max(0, Number(prod.overtimeMinutes)||0);
-          return { [startDate]: { qty, minutes: 480 + overtime, overtimeMinutes: overtime } };
+          const overtimeByDay = productionOvertimeByDay(prod, startDate);
+          const result = { [startDate]: { qty, minutes: 480 + (overtimeByDay[startDate]||0), overtimeMinutes: overtimeByDay[startDate]||0 } };
+          Object.keys(overtimeByDay).forEach(day => { if (!result[day]) result[day] = { qty: 0, minutes: overtimeByDay[day], overtimeMinutes: overtimeByDay[day] }; });
+          return result;
         }
         const start = new Date(prod.startDt), end = new Date(prod.endDt);
         if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return { [startDate]: { qty, minutes: 0 } };
@@ -1663,18 +1735,16 @@
           byDay[day] = minutes;
           cursor.setDate(cursor.getDate()+1);
         }
-        const totalMinutes = Object.values(byDay).reduce((a,b)=>a+b,0);
-        if (totalMinutes <= 0) {
-          const overtime = Math.max(0, Number(prod.overtimeMinutes)||0);
-          return { [startDate]: { qty, minutes: overtime, overtimeMinutes: overtime } };
-        }
         const days = Object.keys(byDay);
-        const overtime = Math.max(0, Number(prod.overtimeMinutes)||0);
-        if (overtime && days.length) byDay[days[days.length-1]] += overtime;
+        const fallbackOvertimeDay = days.length ? days[days.length-1] : startDate;
+        const overtimeByDay = productionOvertimeByDay(prod, fallbackOvertimeDay);
+        Object.keys(overtimeByDay).forEach(day => { if (byDay[day] == null) byDay[day] = 0; byDay[day] += overtimeByDay[day]; });
         const weightedMinutes = Object.values(byDay).reduce((a,b)=>a+b,0);
+        if (weightedMinutes <= 0) return { [startDate]: { qty, minutes: 0, overtimeMinutes: 0 } };
+        const allDays = Object.keys(byDay);
         const result = {};
-        days.forEach(day => {
-          result[day] = { qty: qty * byDay[day] / weightedMinutes, minutes: byDay[day], overtimeMinutes: day === days[days.length-1] ? overtime : 0 };
+        allDays.forEach(day => {
+          result[day] = { qty: qty * byDay[day] / weightedMinutes, minutes: byDay[day], overtimeMinutes: overtimeByDay[day]||0 };
         });
         return result;
       }
@@ -1952,7 +2022,10 @@
         prodControls = [];
         renderControls();
         document.getElementById("prod-lunch").value = 90;
-        document.getElementById("prod-overtime-hours").value = 0;
+        prodOvertimePeriods = [];
+        prodOvertimeLegacyMinutes = 0;
+        renderProdOvertimePeriods();
+        refreshProdOvertimeTotal();
         document.getElementById("prod-count-saturday").checked = false;
         document.getElementById("prod-count-sunday").checked = false;
         ["prod-saturday-start", "prod-saturday-end", "prod-sunday-start", "prod-sunday-end"].forEach(id => { document.getElementById(id).value = ""; });
@@ -1994,7 +2067,10 @@
         prodControls = (rec.controls || []).map((c) => ({ dt: c.dt, pms: c.pms == null ? "" : c.pms, umid: c.umid == null ? "" : c.umid }));
         renderControls();
         document.getElementById("prod-lunch").value = Number(rec.lunchMinutes) >= 0 && rec.lunchMinutes !== undefined ? rec.lunchMinutes : 0;
-        document.getElementById("prod-overtime-hours").value = (Number(rec.overtimeMinutes) || 0) / 60;
+        prodOvertimePeriods = Array.isArray(rec.overtimePeriods) ? rec.overtimePeriods.map(x => ({ startDt: x.startDt||"", endDt: x.endDt||"" })) : ((rec.overtimeStartDt&&rec.overtimeEndDt) ? [{startDt:rec.overtimeStartDt,endDt:rec.overtimeEndDt}] : []);
+        prodOvertimeLegacyMinutes = prodOvertimePeriods.length ? 0 : Math.max(0,Number(rec.overtimeMinutes)||0);
+        renderProdOvertimePeriods();
+        refreshProdOvertimeTotal();
         document.getElementById("prod-count-saturday").checked = rec.countSaturday === true;
         document.getElementById("prod-count-sunday").checked = rec.countSunday === true;
         document.getElementById("prod-saturday-start").value = rec.saturdayStart || "";
@@ -2061,7 +2137,15 @@
 
         const lunchMinutes = getLunchMin();
         const weekendOptions = getProdWeekendOptions();
+        const incompleteOvertime = prodOvertimePeriods.some(item => !item.startDt || !item.endDt || !Number.isFinite(new Date(item.startDt).getTime()) || !Number.isFinite(new Date(item.endDt).getTime()) || new Date(item.endDt) <= new Date(item.startDt));
+        if (incompleteOvertime) {
+          showToast("Complete cada período de hora extra com início e término válidos; o término deve ser posterior ao início.", "error");
+          return;
+        }
         const overtimeMinutes = getProdOvertimeMinutes();
+        const overtimePeriods = prodOvertimePeriods.map(item => ({ startDt: item.startDt, endDt: item.endDt }));
+        const overtimeStartDt = overtimePeriods.length === 1 ? overtimePeriods[0].startDt : "";
+        const overtimeEndDt = overtimePeriods.length === 1 ? overtimePeriods[0].endDt : "";
         if (productionStatus === "Concluído" && !endDt) {
           showToast("Informe a data e horário de término para concluir a produção.", "error");
           document.getElementById("prod-end").focus();
@@ -2096,6 +2180,9 @@
               durationMinutes,
               lunchMinutes,
               overtimeMinutes,
+              overtimeStartDt,
+              overtimeEndDt,
+              overtimePeriods,
               countSaturday: weekendOptions.countSaturday,
               countSunday: weekendOptions.countSunday,
               saturdayStart: weekendOptions.saturdayStart, saturdayEnd: weekendOptions.saturdayEnd,
@@ -2123,6 +2210,9 @@
             durationMinutes,
             lunchMinutes,
             overtimeMinutes,
+            overtimeStartDt,
+            overtimeEndDt,
+            overtimePeriods,
             countSaturday: weekendOptions.countSaturday,
             countSunday: weekendOptions.countSunday,
             saturdayStart: weekendOptions.saturdayStart, saturdayEnd: weekendOptions.saturdayEnd,
@@ -3192,6 +3282,13 @@ function sum(a,k){return a.reduce(function(s,x){return s+(Number(x[k])||0)},0)}
 function srt(a,b){return (a.startDt||'')<(b.startDt||'')?-1:1}
 function wlist(from,to){var r=[],a=new Date(from+'T12:00:00'),b=new Date(to+'T12:00:00');for(var d=new Date(a);d<=b;d.setDate(d.getDate()+1)){var w=d.getDay();if(w!==0&&w!==6)r.push(iso(d))}return r}
 function wdays(from,to){return wlist(from,to).length}
+function reportOvertimeByDay(p,fallbackDay){
+ var out={},periods=Array.isArray(p.overtimePeriods)?p.overtimePeriods:[];
+ function add(st,en){if(!st||!en)return false;var a=new Date(st),b=new Date(en);if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a)return false;var d=new Date(a);d.setHours(0,0,0,0);var last=new Date(b);last.setHours(0,0,0,0);while(d<=last){var day=iso(d),ds=new Date(d),de=new Date(d);de.setDate(de.getDate()+1);var m=Math.max(0,Math.min(b.getTime(),de.getTime())-Math.max(a.getTime(),ds.getTime()))/60000;if(m>0)out[day]=(out[day]||0)+m;d.setDate(d.getDate()+1)}return true}
+ if(periods.length){periods.forEach(function(x){add(x.startDt,x.endDt)});return out}
+ if(add(p.overtimeStartDt||'',p.overtimeEndDt||''))return out;
+ var legacy=Math.max(0,Number(p.overtimeMinutes)||0);if(legacy>0&&fallbackDay)out[fallbackDay]=legacy;return out;
+}
 function reportDayMinutes(p){
  var out={},st=p.startDt||'',en=p.endDt||'';if(!st)return out;
  var start=new Date(st),end=en?new Date(en):new Date(st);
@@ -3203,15 +3300,17 @@ function reportDayMinutes(p){
   else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ov=Math.max(0,Math.min(end.getTime(),sb.getTime())-Math.max(start.getTime(),sa.getTime()))/60000;mins=Math.min(480,Math.max(0,ov-(ov>0?(Number(p.sundayLunchMinutes)||0):0)));}
   out[day]=mins;cur.setDate(cur.getDate()+1);
  }
- var ot=Math.max(0,Number(p.overtimeMinutes)||0),days=Object.keys(out),base=days.reduce(function(a,d){return a+out[d]},0);
- if(ot&&days.length){var lastDay=days[days.length-1];out[lastDay]+=ot;out[lastDay+'_ot']=ot;}
+ var days=Object.keys(out),fallback=days.length?days[days.length-1]:(p.startDt||'').slice(0,10),ot=reportOvertimeByDay(p,fallback);
+ Object.keys(ot).forEach(function(day){if(out[day]==null)out[day]=0;out[day]+=ot[day]});
  return out;
 }
-function reportAllocations(p){var mins=reportDayMinutes(p),days=Object.keys(mins).filter(function(d){return d.indexOf('_ot')<0}),total=days.reduce(function(a,d){return a+mins[d]},0),q=Math.max(0,Number(p.qty)||0),out={};
+function reportAllocations(p){var mins=reportDayMinutes(p),days=Object.keys(mins),total=days.reduce(function(a,d){return a+mins[d]},0),q=Math.max(0,Number(p.qty)||0),out={};
  if(!days.length)return out;
  if(total<=0){out[(p.startDt||'').slice(0,10)]=q;return out;}
  days.forEach(function(d){out[d]=q*mins[d]/total});return out;
 }
+function reportOvertimeMinutesInRange(p,from,to){var fallback=Object.keys(reportDayMinutes(Object.assign({},p,{overtimeStartDt:'',overtimeEndDt:''}))).sort().pop()||(p.startDt||'').slice(0,10),parts=reportOvertimeByDay(p,fallback);return Object.keys(parts).filter(function(d){return d>=from&&d<=to}).reduce(function(a,d){return a+parts[d]},0)}
+
 function monthWd(date){var y=Number((date||'').slice(0,4)),m=Number((date||'').slice(5,7)),n=new Date(y,m,0).getDate(),c=0;for(var d=1;d<=n;d++){var w=new Date(y,m-1,d).getDay();if(w!==0&&w!==6)c++}return c}
 function cultNames(st){var o={};(st.cultivars||[]).forEach(function(c){o[c]=1});(st.productions||[]).forEach(function(p){if(p.cultivar)o[p.cultivar]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt-BR')})}
 
@@ -3241,7 +3340,7 @@ function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
   var ps=[];all.forEach(function(p){var alloc=reportAllocations(p),part=Object.keys(alloc).filter(function(d){return d>=from&&d<=to}).reduce(function(a,d){return a+alloc[d]},0);if(part>0){var copy=Object.assign({},p);copy.reportQty=part;ps.push(copy);}});ps.sort(srt);
   var mn=(st.maintenances||[]).filter(function(x){var d=x.day||(x.startDt||'').slice(0,10);return x.machineId===m.id&&d>=from&&d<=to}).sort(srt);
   var q=sum(ps,'reportQty'),grossOp=sum(ps,'durationMinutes'),mt=mn.reduce(function(a,x){return a+(x.status==='Concluída'?(Number(x.durationMinutes)||0):0)},0);
-  ps.forEach(function(p){var dm=reportDayMinutes(p),days=Object.keys(dm).filter(function(d){return d.indexOf('_ot')<0});var otDay=days.length?days[days.length-1]:(p.startDt||'').slice(0,10);p.reportOvertimeMinutes=otDay>=from&&otDay<=to?Math.max(0,Number(p.overtimeMinutes)||0):0});
+  ps.forEach(function(p){p.reportOvertimeMinutes=reportOvertimeMinutesInRange(p,from,to)});
   var overtimeMinutes=sum(ps,'reportOvertimeMinutes');
   var op=Math.max(0,grossOp-mt),factor=grossOp>0?op/grossOp:0;
   ps.forEach(function(p){p.reportDurationMinutes=Math.round((Number(p.durationMinutes)||0)*factor)});
@@ -3344,10 +3443,10 @@ function dtb(s){return s?br(s)+' '+s.slice(11,16):''}
 function buildOvertime(st,from,to,mid){
  var machines=(st.machines||[]).filter(function(m){return mid==='ALL'||m.id===mid});
  var rows=machines.map(function(m){var minutes=0,count=0;
-  (st.productions||[]).filter(function(p){return p.machineId===m.id&&Math.max(0,Number(p.overtimeMinutes)||0)>0}).forEach(function(p){
-   var days=Object.keys(reportDayMinutes(p)).filter(function(d){return d.indexOf('_ot')<0});
-   var day=days.length?days[days.length-1]:(p.startDt||'').slice(0,10);
-   if(day>=from&&day<=to){minutes+=Math.max(0,Number(p.overtimeMinutes)||0);count++;}
+  (st.productions||[]).filter(function(p){return p.machineId===m.id}).forEach(function(p){
+   var baseDays=Object.keys(reportDayMinutes(Object.assign({},p,{overtimePeriods:[],overtimeStartDt:'',overtimeEndDt:''}))).sort(),fallback=baseDays.length?baseDays[baseDays.length-1]:(p.startDt||'').slice(0,10),parts=reportOvertimeByDay(p,fallback);
+   var part=Object.keys(parts).filter(function(d){return d>=from&&d<=to}).reduce(function(a,d){return a+parts[d]},0);
+   if(part>0){minutes+=part;count++;}
   });
   return {machine:m,minutes:minutes,count:count};
  });

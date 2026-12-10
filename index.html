@@ -363,7 +363,7 @@
             </div>
 
             <div>
-              <label for="prod-lunch" class="block text-xs font-semibold text-slate-700 mb-1">Almoço (min) — padrão 90</label>
+              <label for="prod-lunch" class="block text-xs font-semibold text-slate-700 mb-1">Almoço (min, entre 11:30 e 13:30) — padrão 90</label>
               <input type="number" id="prod-lunch" min="0" step="5" value="90" oninput="updateProdCalcPreview()" class="tabular-nums w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-gm-orange" />
               <div class="flex items-center justify-between gap-2 mt-2 mb-1">
                 <label for="prod-overtime-hours" class="block text-xs font-semibold text-slate-700">Hora extra total (horas)</label>
@@ -1717,20 +1717,26 @@
           const dow = cursor.getDay(); let minutes = 0;
           if (dow >= 1 && dow <= 5) {
             const shiftStart = new Date(cursor).setHours(7,30,0,0), shiftEnd = new Date(cursor).setHours(17,30,0,0);
-            const overlap = Math.max(0, Math.min(end.getTime(),shiftEnd)-Math.max(start.getTime(),shiftStart))/60000;
-            minutes = Math.min(480,Math.max(0,overlap-lunch));
+            const segmentStart = Math.max(start.getTime(),shiftStart), segmentEnd = Math.min(end.getTime(),shiftEnd);
+            const overlap = Math.max(0,segmentEnd-segmentStart)/60000;
+            const lunchDeduction = lunchMinutesInWindow(cursor,segmentStart,segmentEnd,lunch);
+            minutes = Math.min(480,Math.max(0,overlap-lunchDeduction));
           } else if (dow === 6 && prod.countSaturday && prod.saturdayStart && prod.saturdayEnd) {
             const [sh,sm]=prod.saturdayStart.split(":").map(Number),[eh,em]=prod.saturdayEnd.split(":").map(Number);
             const shiftStart=new Date(cursor); shiftStart.setHours(sh,sm,0,0);
             const shiftEnd=new Date(cursor); shiftEnd.setHours(eh,em,0,0);
-            const overlap=Math.max(0,Math.min(end.getTime(),shiftEnd.getTime())-Math.max(start.getTime(),shiftStart.getTime()))/60000;
-            minutes=Math.min(480,Math.max(0,overlap-(overlap>0?(Number(prod.saturdayLunchMinutes)||0):0)));
+            const segmentStart=Math.max(start.getTime(),shiftStart.getTime()),segmentEnd=Math.min(end.getTime(),shiftEnd.getTime());
+            const overlap=Math.max(0,segmentEnd-segmentStart)/60000;
+            const lunchDeduction=lunchMinutesInWindow(cursor,segmentStart,segmentEnd,prod.saturdayLunchMinutes);
+            minutes=Math.min(480,Math.max(0,overlap-lunchDeduction));
           } else if (dow === 0 && prod.countSunday && prod.sundayStart && prod.sundayEnd) {
             const [sh,sm]=prod.sundayStart.split(":").map(Number),[eh,em]=prod.sundayEnd.split(":").map(Number);
             const shiftStart=new Date(cursor); shiftStart.setHours(sh,sm,0,0);
             const shiftEnd=new Date(cursor); shiftEnd.setHours(eh,em,0,0);
-            const overlap=Math.max(0,Math.min(end.getTime(),shiftEnd.getTime())-Math.max(start.getTime(),shiftStart.getTime()))/60000;
-            minutes=Math.min(480,Math.max(0,overlap-(overlap>0?(Number(prod.sundayLunchMinutes)||0):0)));
+            const segmentStart=Math.max(start.getTime(),shiftStart.getTime()),segmentEnd=Math.min(end.getTime(),shiftEnd.getTime());
+            const overlap=Math.max(0,segmentEnd-segmentStart)/60000;
+            const lunchDeduction=lunchMinutesInWindow(cursor,segmentStart,segmentEnd,prod.sundayLunchMinutes);
+            minutes=Math.min(480,Math.max(0,overlap-lunchDeduction));
           }
           byDay[day] = minutes;
           cursor.setDate(cursor.getDate()+1);
@@ -1864,6 +1870,15 @@
         });
       };
 
+      function lunchMinutesInWindow(day, intervalStart, intervalEnd, configuredMinutes) {
+        const configured = Math.max(0, Number(configuredMinutes)||0);
+        if (!configured || intervalEnd <= intervalStart) return 0;
+        const lunchStart = new Date(day); lunchStart.setHours(11,30,0,0);
+        const lunchEnd = new Date(day); lunchEnd.setHours(13,30,0,0);
+        const overlap = Math.max(0, Math.min(intervalEnd,lunchEnd.getTime()) - Math.max(intervalStart,lunchStart.getTime())) / 60000;
+        return Math.min(configured, overlap);
+      }
+
       function netProdMinutes(startDt, endDt, lunchOverride, weekendOverride) {
         if (!startDt || !endDt) return null;
         const start = new Date(startDt), end = new Date(endDt);
@@ -1893,22 +1908,25 @@
             const shiftEnd = new Date(cursor).setHours(17, 30, 0, 0);
             const segmentStart = Math.max(start.getTime(), shiftStart);
             const segmentEnd = Math.min(end.getTime(), shiftEnd);
-            if (segmentEnd > segmentStart) dayMinutes = (segmentEnd - segmentStart) / 60000;
+            if (segmentEnd > segmentStart) {
+              dayMinutes = (segmentEnd - segmentStart) / 60000;
+              dayMinutes -= lunchMinutesInWindow(cursor, segmentStart, segmentEnd, lunch);
+            }
           } else if ((weekday === 6 && weekend.countSaturday) || (weekday === 0 && weekend.countSunday)) {
             const isSaturday = weekday === 6;
             const from = isSaturday ? weekend.saturdayStart : weekend.sundayStart;
             const to = isSaturday ? weekend.saturdayEnd : weekend.sundayEnd;
             const [sh, sm] = from.split(":").map(Number), [eh, em] = to.split(":").map(Number);
             // The separately-entered weekend shift is added for that calendar
-            // date, limited to the same 8-hour daily work cap.
-            dayMinutes = (eh * 60 + em) - (sh * 60 + sm);
+            // date; lunch is deducted only where the shift overlaps 11:30–13:30.
+            const shiftStart = new Date(cursor); shiftStart.setHours(sh,sm,0,0);
+            const shiftEnd = new Date(cursor); shiftEnd.setHours(eh,em,0,0);
+            dayMinutes = Math.max(0,(shiftEnd.getTime()-shiftStart.getTime())/60000);
+            const dayLunch = isSaturday ? weekend.saturdayLunchMinutes : weekend.sundayLunchMinutes;
+            dayMinutes -= lunchMinutesInWindow(cursor,shiftStart.getTime(),shiftEnd.getTime(),dayLunch);
           }
           if (dayMinutes > 0) {
-            // Lunch is deducted for each counted day, then at most 8 working
-            // hours are credited for that date. Keep weekend hours separate
-            // so they are explicitly added to the weekday duration below.
-            const dayLunch = weekday === 6 ? weekend.saturdayLunchMinutes : weekday === 0 ? weekend.sundayLunchMinutes : lunch;
-            const credited = Math.min(MAX_WORKDAY_MINUTES, Math.max(0, dayMinutes - (Number(dayLunch) || 0)));
+            const credited = Math.min(MAX_WORKDAY_MINUTES, Math.max(0, dayMinutes));
             if (weekday >= 1 && weekday <= 5) weekdayMinutes += credited;
             else weekendMinutes += credited;
           }
@@ -3295,9 +3313,9 @@ function reportDayMinutes(p){
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<start)return out;
  var cur=new Date(start);cur.setHours(0,0,0,0);var last=new Date(end);last.setHours(0,0,0,0);
  while(cur<=last){var day=iso(cur),dow=cur.getDay(),mins=0;
-  if(dow>=1&&dow<=5){var a=new Date(cur);a.setHours(7,30,0,0);var b=new Date(cur);b.setHours(17,30,0,0);var overlap=Math.max(0,Math.min(end.getTime(),b.getTime())-Math.max(start.getTime(),a.getTime()))/60000;mins=Math.min(480,Math.max(0,overlap-Math.max(0,Number(p.lunchMinutes==null?90:p.lunchMinutes)||0)));}
-  else if(dow===6&&p.countSaturday&&p.saturdayStart&&p.saturdayEnd){var q=p.saturdayStart.split(':').map(Number),r=p.saturdayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ov=Math.max(0,Math.min(end.getTime(),sb.getTime())-Math.max(start.getTime(),sa.getTime()))/60000;mins=Math.min(480,Math.max(0,ov-(ov>0?(Number(p.saturdayLunchMinutes)||0):0)));}
-  else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ov=Math.max(0,Math.min(end.getTime(),sb.getTime())-Math.max(start.getTime(),sa.getTime()))/60000;mins=Math.min(480,Math.max(0,ov-(ov>0?(Number(p.sundayLunchMinutes)||0):0)));}
+  if(dow>=1&&dow<=5){var a=new Date(cur);a.setHours(7,30,0,0);var b=new Date(cur);b.setHours(17,30,0,0);var segStart=Math.max(start.getTime(),a.getTime()),segEnd=Math.min(end.getTime(),b.getTime()),overlap=Math.max(0,segEnd-segStart)/60000,lunch=Math.max(0,Number(p.lunchMinutes==null?90:p.lunchMinutes)||0),ls=new Date(cur);ls.setHours(11,30,0,0);var le=new Date(cur);le.setHours(13,30,0,0),deduct=Math.min(lunch,Math.max(0,Math.min(segEnd,le.getTime())-Math.max(segStart,ls.getTime()))/60000);mins=Math.min(480,Math.max(0,overlap-deduct));}
+  else if(dow===6&&p.countSaturday&&p.saturdayStart&&p.saturdayEnd){var q=p.saturdayStart.split(':').map(Number),r=p.saturdayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ss=Math.max(start.getTime(),sa.getTime()),se=Math.min(end.getTime(),sb.getTime()),ov=Math.max(0,se-ss)/60000,ls=new Date(cur);ls.setHours(11,30,0,0);var le=new Date(cur);le.setHours(13,30,0,0),ld=Math.min(Math.max(0,Number(p.saturdayLunchMinutes)||0),Math.max(0,Math.min(se,le.getTime())-Math.max(ss,ls.getTime()))/60000);mins=Math.min(480,Math.max(0,ov-ld));}
+  else if(dow===0&&p.countSunday&&p.sundayStart&&p.sundayEnd){var q=p.sundayStart.split(':').map(Number),r=p.sundayEnd.split(':').map(Number),sa=new Date(cur),sb=new Date(cur);sa.setHours(q[0],q[1],0,0);sb.setHours(r[0],r[1],0,0);var ss=Math.max(start.getTime(),sa.getTime()),se=Math.min(end.getTime(),sb.getTime()),ov=Math.max(0,se-ss)/60000,ls=new Date(cur);ls.setHours(11,30,0,0);var le=new Date(cur);le.setHours(13,30,0,0),ld=Math.min(Math.max(0,Number(p.sundayLunchMinutes)||0),Math.max(0,Math.min(se,le.getTime())-Math.max(ss,ls.getTime()))/60000);mins=Math.min(480,Math.max(0,ov-ld));}
   out[day]=mins;cur.setDate(cur.getDate()+1);
  }
  var days=Object.keys(out),fallback=days.length?days[days.length-1]:(p.startDt||'').slice(0,10),ot=reportOvertimeByDay(p,fallback);

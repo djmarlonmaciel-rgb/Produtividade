@@ -804,6 +804,7 @@
                 <th class="py-3 px-4 text-right">Prod. Diária</th>
                 <th class="py-3 px-4 text-right">Meta Diária</th>
                 <th class="py-3 px-4 text-right">% Prod. Dia</th>
+                <th class="py-3 px-4 text-right">Hora extra mês (h)</th>
                 <th class="py-3 px-4 text-right">Prod. Mensal</th>
                 <th class="py-3 px-4 text-right">Meta Mensal</th>
                 <th class="py-3 px-4 text-right">% Prod. Mês</th>
@@ -1678,6 +1679,31 @@
         return result;
       }
 
+      function maintenanceMinutesForDay(machineId, day) {
+        let total = 0;
+        const dayStart = new Date(day + "T00:00:00");
+        const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate()+1);
+        const shiftStart = new Date(dayStart); shiftStart.setHours(7,30,0,0);
+        const shiftEnd = new Date(dayStart); shiftEnd.setHours(17,30,0,0);
+        (state.maintenances || []).forEach(item => {
+          if (item.machineId !== machineId || item.status !== "Concluída") return;
+          if (item.startDt && item.endDt) {
+            const start = new Date(item.startDt), end = new Date(item.endDt);
+            if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return;
+            const overlap = Math.max(0, Math.min(end.getTime(),dayEnd.getTime(),shiftEnd.getTime()) - Math.max(start.getTime(),dayStart.getTime(),shiftStart.getTime())) / 60000;
+            total += Math.min(480, overlap);
+            const base = maintenanceScheduledMinutes(item.startDt,item.endDt);
+            const extra = Math.max(0,Number(item.overtimeMinutes)||0);
+            const extraDay = item.endDt.slice(0,10);
+            if (extraDay === day && base != null && base >= 0) total += extra;
+          } else {
+            const itemDay = item.day || (item.startDt||"").slice(0,10);
+            if (itemDay === day) total += Math.max(0,maintenanceDuration(item));
+          }
+        });
+        return total;
+      }
+
       function getMachineDayMeta(machineId, day, extraProd, excludeId) {
         let produced = 0, baseMinutes = 0, overtimeMinutes = 0;
         const items = (state.productions || []).filter(p => p.machineId === machineId && (!excludeId || p.id !== excludeId));
@@ -1694,8 +1720,12 @@
         // Machines & Goals; hours above 8 are added as overtime quota.
         const regularMinutes = Math.min(480, baseMinutes);
         const minutes = regularMinutes + overtimeMinutes;
-        const goal = hourlyGoal(getMachine(machineId)) * minutes / 60;
-        return { produced, minutes, goal };
+        const machine = getMachine(machineId);
+        const overtimeGoal = hourlyGoal(machine) * overtimeMinutes / 60;
+        const maintenanceMinutes = maintenanceMinutesForDay(machineId, day);
+        const maintenanceGoal = hourlyGoal(machine) * maintenanceMinutes / 60;
+        const goal = Math.max(0, (Number(machine && machine.dailyGoal)||0) + overtimeGoal - maintenanceGoal);
+        return { produced, minutes, goal, overtimeMinutes, overtimeGoal, maintenanceMinutes, maintenanceGoal };
       }
 
       function productionGoalPercent(prod, machine) {
@@ -2169,27 +2199,35 @@
           const meta = getMachineDayMeta(m.id, dayStr);
           // Show the full daily target configured for this machine. Production
           // reduces the remaining amount; it must not shrink the target itself.
-          const goal = Math.max(0, Number(m.dailyGoal)||0);
-          return { m: m, produced: meta.produced, goal: goal, remaining: Math.max(0, goal-meta.produced), pct: goal > 0 ? (meta.produced / goal) * 100 : 0 };
+          const baseGoal = Math.max(0, Number(m.dailyGoal)||0);
+          const overtimeGoal = hourlyGoal(m) * (Number(meta.overtimeMinutes)||0) / 60;
+          const maintenanceMinutes = maintenanceMinutesForDay(m.id,dayStr);
+          const maintenanceGoal = hourlyGoal(m) * maintenanceMinutes / 60;
+          const goal = Math.max(0, baseGoal + overtimeGoal - maintenanceGoal);
+          return { m: m, produced: meta.produced, goal: goal, baseGoal: baseGoal, overtimeGoal: overtimeGoal, overtimeMinutes: Number(meta.overtimeMinutes)||0, maintenanceMinutes: maintenanceMinutes, maintenanceGoal: maintenanceGoal, remaining: Math.max(0, goal-meta.produced), pct: goal > 0 ? (meta.produced / goal) * 100 : 0 };
         });
         const byUnit = {};
         rows.forEach((r) => {
           const u = r.m.unit || "";
-          if (!byUnit[u]) byUnit[u] = { produced: 0, goal: 0 };
+          if (!byUnit[u]) byUnit[u] = { produced: 0, goal: 0, overtimeMinutes: 0, maintenanceMinutes: 0 };
           byUnit[u].produced += r.produced;
           byUnit[u].goal += r.goal;
+          byUnit[u].overtimeMinutes += r.overtimeMinutes;
+          byUnit[u].maintenanceMinutes += r.maintenanceMinutes;
         });
         const cards = rows.map((r) => `
           <div class="rounded-lg border border-slate-200 bg-white p-3">
             <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(r.m.code)} — ${escapeHtml(r.m.name)}</div>
             <div class="mt-1 tabular-nums"><span class="text-xl font-extrabold text-slate-900">${formatNum(r.produced)}</span> <span class="text-xs text-slate-500">${escapeHtml(r.m.unit)} de ${formatNum(r.goal)}</span></div>
+            ${r.overtimeMinutes>0?`<div class="text-[11px] text-slate-500">Meta base ${formatNum(r.baseGoal)} + extra ${formatNum(r.overtimeMinutes/60)} h (+${formatNum(r.overtimeGoal)} ${escapeHtml(r.m.unit)})</div>`:""}
+            ${r.maintenanceMinutes>0?`<div class="text-[11px] text-slate-500">Manutenção concluída: ${formatNum(r.maintenanceMinutes/60)} h (−${formatNum(r.maintenanceGoal)} ${escapeHtml(r.m.unit)} da meta)</div>`:""}
             <div class="h-2 mt-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-gradient-to-r from-gm-orange to-gm-limeDark" style="width:${Math.min(100, r.pct)}%"></div></div>
             <div class="text-xs font-bold text-gm-orange mt-1 tabular-nums">${formatPct(r.pct)} • faltam ${formatNum(r.remaining)} ${escapeHtml(r.m.unit)}</div>
           </div>`).join("");
         const totals = Object.keys(byUnit).map((u) => {
           const t = byUnit[u];
           const pc = t.goal > 0 ? (t.produced / t.goal) * 100 : 0;
-          return `<div class="tabular-nums"><span class="text-2xl font-extrabold text-gm-red">${formatNum(t.produced)}</span> <span class="text-sm font-semibold text-slate-700">${escapeHtml(u)}</span> <span class="text-xs text-slate-500">• meta ${formatNum(t.goal)} • ${formatPct(pc)}</span></div>`;
+          return `<div class="tabular-nums"><span class="text-2xl font-extrabold text-gm-red">${formatNum(t.produced)}</span> <span class="text-sm font-semibold text-slate-700">${escapeHtml(u)}</span> <span class="text-xs text-slate-500">• meta ${formatNum(t.goal)}${t.overtimeMinutes>0?` (hora extra: ${formatNum(t.overtimeMinutes/60)} h)`:""}${t.maintenanceMinutes>0?` (manutenção: −${formatNum(t.maintenanceMinutes/60)} h)`:""} • ${formatPct(pc)}</span></div>`;
         }).join("");
         box.innerHTML = `
           <div class="card-surface bg-white rounded-xl p-5 border border-slate-200/90">
@@ -2213,9 +2251,15 @@
           ? state.machines
           : state.machines.filter((m) => m.id === machSummaryFilter);
 
-        const dayMetas = machinesScope.map(m => ({ machine: m, ...getMachineDayMeta(m.id, dayStr) }));
+        const dayMetas = machinesScope.map(m => {
+          const meta = getMachineDayMeta(m.id, dayStr);
+          const base = Math.max(0,Number(m.dailyGoal)||0);
+          const overtimeGoal = hourlyGoal(m) * (Number(meta.overtimeMinutes)||0) / 60;
+          const maintenanceGoal = hourlyGoal(m) * maintenanceMinutesForDay(m.id,dayStr) / 60;
+          return { machine:m, ...meta, goal:Math.max(0,base+overtimeGoal-maintenanceGoal) };
+        });
         const dayProduced = dayMetas.reduce((acc, x) => acc + x.produced, 0);
-        const dayGoal = dayMetas.reduce((acc, x) => acc + (x.goal || (x.produced === 0 ? (Number(x.machine.dailyGoal)||0) : 0)), 0);
+        const dayGoal = dayMetas.reduce((acc, x) => acc + x.goal, 0);
         const pct = dayGoal > 0 ? (dayProduced / dayGoal) * 100 : 0;
         const barWidth = Math.min(100, Math.max(0, pct));
 
@@ -2649,6 +2693,14 @@
         renderReportsTab();
       };
 
+      function getMachineOvertimeMinutes(machineId, fromDay, toDay) {
+        return (state.productions || []).filter(p => p.machineId === machineId).reduce((total, p) => {
+          const days = productionDayContributions(p);
+          return total + Object.keys(days).filter(day => day >= fromDay && day <= toDay)
+            .reduce((sum, day) => sum + Math.max(0, Number(days[day].overtimeMinutes)||0), 0);
+        }, 0);
+      }
+
       function getMachineReportRow(m, refDateStr, refMonthStr) {
         const monthProds = state.productions.filter((p) =>
           p.machineId === m.id && getMonthFromDateStr(p.startDt) === refMonthStr
@@ -2662,7 +2714,13 @@
         const dailyProduced = dayMeta.produced;
         // Match “Produção por Máquina no Dia”: keep the configured full-day
         // target and compare it with only the quantity allocated to this date.
-        const dailyGoal = Math.max(0, Number(m.dailyGoal)||0);
+        const baseDailyGoal = Math.max(0, Number(m.dailyGoal)||0);
+        const dailyOvertimeMinutes = Math.max(0, Number(dayMeta.overtimeMinutes)||0);
+        const dailyOvertimeHours = dailyOvertimeMinutes / 60;
+        const dailyOvertimeGoal = (baseDailyGoal / 8) * dailyOvertimeHours;
+        const dailyMaintenanceMinutes = maintenanceMinutesForDay(m.id,refDateStr);
+        const dailyMaintenanceGoal = (baseDailyGoal / 8) * (dailyMaintenanceMinutes / 60);
+        const dailyGoal = Math.max(0,baseDailyGoal + dailyOvertimeGoal - dailyMaintenanceGoal);
         const dailyPct = dailyGoal > 0 ? (dailyProduced / dailyGoal) * 100 : 0;
 
         const monthlyProduced = (state.productions || []).filter(p => p.machineId === m.id).reduce((sum, p) => {
@@ -2672,6 +2730,9 @@
         const monthlyGoal = (Number(m.dailyGoal)||0) * weekdaysInMonth(refMonthStr);
         const monthlyPct = monthlyGoal > 0 ? (monthlyProduced / monthlyGoal) * 100 : 0;
 
+        const monthFirstDay = refMonthStr + "-01";
+        const monthLastDay = refMonthStr + "-" + String(new Date(Number(refMonthStr.slice(0,4)), Number(refMonthStr.slice(5,7)), 0).getDate()).padStart(2,"0");
+        const monthlyOvertimeHours = getMachineOvertimeMinutes(m.id, monthFirstDay, monthLastDay) / 60;
         const grossOpMinutes = monthProds.reduce((acc, p) => acc + (Number(p.durationMinutes) || 0), 0);
         const maintMinutes = monthMaints.reduce((acc, mnt) => acc + maintenanceDuration(mnt), 0);
         const opMinutes = Math.max(0, grossOpMinutes - maintMinutes);
@@ -2681,6 +2742,11 @@
           machine: m,
           dailyProduced,
           dailyGoal,
+          dailyOvertimeHours,
+          dailyOvertimeGoal,
+          dailyMaintenanceMinutes,
+          dailyMaintenanceGoal,
+          monthlyOvertimeHours,
           dailyPct,
           monthlyProduced,
           monthlyGoal,
@@ -2780,6 +2846,7 @@
               <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatNum(r.dailyProduced)} ${escapeHtml(r.machine.unit)}</td>
               <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${formatNum(r.dailyGoal)} ${escapeHtml(r.machine.unit)}</td>
               <td class="py-3 px-4 text-right font-extrabold text-gm-red whitespace-nowrap">${formatPct(r.dailyPct)}</td>
+              <td class="py-3 px-4 text-right font-semibold text-slate-700 whitespace-nowrap">${formatNum(r.monthlyOvertimeHours||0)}</td>
               <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatNum(r.monthlyProduced)} ${escapeHtml(r.machine.unit)}</td>
               <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${formatNum(r.monthlyGoal)} ${escapeHtml(r.machine.unit)}</td>
               <td class="py-3 px-4 text-right font-extrabold text-gm-orange whitespace-nowrap">${formatPct(r.monthlyPct)}</td>
@@ -2873,6 +2940,7 @@
           "Prod_Diaria",
           "Meta_Diaria",
           "Pct_Prod_Diaria",
+          "Horas_Extras_Mes",
           "Prod_Mensal",
           "Meta_Mensal",
           "Pct_Prod_Mensal",
@@ -2889,6 +2957,7 @@
             r.dailyProduced,
             r.dailyGoal,
             r.dailyPct.toFixed(1),
+            r.monthlyOvertimeHours,
             r.monthlyProduced,
             r.monthlyGoal,
             r.monthlyPct.toFixed(1),
@@ -3172,29 +3241,38 @@ function calc(st,from,to,mid,cult,wd,lot){lot=lot||'ALL';
   var ps=[];all.forEach(function(p){var alloc=reportAllocations(p),part=Object.keys(alloc).filter(function(d){return d>=from&&d<=to}).reduce(function(a,d){return a+alloc[d]},0);if(part>0){var copy=Object.assign({},p);copy.reportQty=part;ps.push(copy);}});ps.sort(srt);
   var mn=(st.maintenances||[]).filter(function(x){var d=x.day||(x.startDt||'').slice(0,10);return x.machineId===m.id&&d>=from&&d<=to}).sort(srt);
   var q=sum(ps,'reportQty'),grossOp=sum(ps,'durationMinutes'),mt=mn.reduce(function(a,x){return a+(x.status==='Concluída'?(Number(x.durationMinutes)||0):0)},0);
+  ps.forEach(function(p){var dm=reportDayMinutes(p),days=Object.keys(dm).filter(function(d){return d.indexOf('_ot')<0});var otDay=days.length?days[days.length-1]:(p.startDt||'').slice(0,10);p.reportOvertimeMinutes=otDay>=from&&otDay<=to?Math.max(0,Number(p.overtimeMinutes)||0):0});
+  var overtimeMinutes=sum(ps,'reportOvertimeMinutes');
   var op=Math.max(0,grossOp-mt),factor=grossOp>0?op/grossOp:0;
   ps.forEach(function(p){p.reportDurationMinutes=Math.round((Number(p.durationMinutes)||0)*factor)});
-  var daily=Number(m.dailyGoal)||0,goal=daily*wd,monthlyGoal=daily*mwd;
+  var baseDaily=Number(m.dailyGoal)||0;
+  var overtimeHours=overtimeMinutes/60;
+  var overtimeGoal=(baseDaily/8)*overtimeHours;
+  // Completed maintenance reduces the target by the machine's hourly quota.
+  var maintenanceGoal=(baseDaily/8)*(mt/60);
+  var goal=Math.max(0,baseDaily*wd+overtimeGoal-maintenanceGoal);
+  var daily=wd>0?goal/wd:0;
+  var monthlyGoal=baseDaily*mwd;
   var names={};cultNames(st).forEach(function(c){names[c]=1});
   var cs=Object.keys(names).filter(function(c){return cult==='ALL'||c===cult}).map(function(c){
-   var cp=ps.filter(function(p){return p.cultivar===c}),cq=sum(cp,'reportQty'),dg=Number(cg[c])||daily,g=dg*wd,mg=dg*mwd;
-   return {name:c,q:cq,op:sum(cp,'reportDurationMinutes'),dg:dg,goal:g,monthlyGoal:mg,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
-  return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,daily:daily,goal:goal,monthlyGoal:monthlyGoal,pc:goal>0?q/goal*100:0,cs:cs};
+   var cp=ps.filter(function(p){return p.cultivar===c}),cq=sum(cp,'reportQty'),dg=Number(cg[c])||baseDaily,co=sum(cp,'reportOvertimeMinutes'),coGoal=(dg/8)*(co/60),adjDg=dg+(wd>0?coGoal/wd:0),g=dg*wd+coGoal,mg=dg*mwd;
+   return {name:c,q:cq,op:sum(cp,'reportDurationMinutes'),overtimeMinutes:co,dg:adjDg,goal:g,monthlyGoal:mg,pc:g>0?cq/g*100:0,n:cp.length}}).filter(function(c){return c.q>0||c.dg>0});
+  return {m:m,ps:ps,mn:mn,q:q,op:op,mt:mt,overtimeMinutes:overtimeMinutes,overtimeHours:overtimeHours,overtimeGoal:overtimeGoal,maintenanceGoal:maintenanceGoal,baseDaily:baseDaily,daily:daily,goal:goal,monthlyGoal:monthlyGoal,pc:goal>0?q/goal*100:0,cs:cs};
  });
 }
 
 function tblMachines(data,type,wd,title){
  var h=H(title,'#c01c28')+(type!=='manut'?'<div style="font-size:10px;color:#64748b;margin:0 0 4px">Operação líquida = duração da produção menos manutenção concluída no período.</div>':'')+'<table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Máquina</th>';
- if(type!=='manut')h+='<th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Operação líquida</th>';
+ if(type!=='manut')h+='<th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Horas extras (h)</th><th '+TH+'>Operação líquida</th>';
  if(type!=='prod')h+='<th '+TH+'>Manut.</th><th '+TH+'>Tempo parado</th>';
  h+='</tr>';var u={};
- data.forEach(function(d){var k=d.m.unit||'';u[k]=u[k]||{q:0,goal:0,monthlyGoal:0,op:0,mt:0,n:0};var t=u[k];t.q+=d.q;t.goal+=d.goal;t.monthlyGoal+=d.monthlyGoal;t.op+=d.op;t.mt+=d.mt;t.n+=d.mn.length;
+ data.forEach(function(d){var k=d.m.unit||'';u[k]=u[k]||{q:0,goal:0,monthlyGoal:0,op:0,overtimeMinutes:0,mt:0,n:0};var t=u[k];t.q+=d.q;t.goal+=d.goal;t.monthlyGoal+=d.monthlyGoal;t.op+=d.op;t.overtimeMinutes+=d.overtimeMinutes||0;t.mt+=d.mt;t.n+=d.mn.length;
   h+='<tr><td '+TD+'>'+esc(d.m.code)+' — '+esc(d.m.name)+'</td>';
-  if(type!=='manut')h+='<td '+TD+'>'+num(d.q)+' '+esc(d.m.unit)+'</td><td '+TD+'>'+num(d.daily)+'</td><td '+TD+'>'+num(d.goal)+'</td><td '+TD+'>'+num(d.monthlyGoal)+'</td><td '+TD+'>'+num(d.pc)+'%</td><td '+TD+'>'+mins(d.op)+'</td>';
+  if(type!=='manut')h+='<td '+TD+'>'+num(d.q)+' '+esc(d.m.unit)+'</td><td '+TD+'>'+num(d.daily)+'</td><td '+TD+'>'+num(d.goal)+'</td><td '+TD+'>'+num(d.monthlyGoal)+'</td><td '+TD+'>'+num(d.pc)+'%</td><td '+TD+'>'+num((d.overtimeMinutes||0)/60)+'</td><td '+TD+'>'+mins(d.op)+'</td>';
   if(type!=='prod')h+='<td '+TD+'>'+d.mn.length+'</td><td '+TD+'>'+mins(d.mt)+'</td>';
   h+='</tr>'});
  Object.keys(u).forEach(function(k){var t=u[k];h+='<tr><td '+TB+'>TOTAL ('+esc(k||'geral')+')</td>';
-  if(type!=='manut')h+='<td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+num(t.goal)+'</td><td '+TB+'>'+num(t.monthlyGoal)+'</td><td '+TB+'>'+num(t.goal>0?t.q/t.goal*100:0)+'%</td><td '+TB+'>'+mins(t.op)+'</td>';
+  if(type!=='manut')h+='<td '+TB+'>'+num(t.q)+' '+esc(k)+'</td><td '+TB+'></td><td '+TB+'>'+num(t.goal)+'</td><td '+TB+'>'+num(t.monthlyGoal)+'</td><td '+TB+'>'+num(t.goal>0?t.q/t.goal*100:0)+'%</td><td '+TB+'>'+num(t.overtimeMinutes/60)+'</td><td '+TB+'>'+mins(t.op)+'</td>';
   if(type!=='prod')h+='<td '+TB+'>'+t.n+'</td><td '+TB+'>'+mins(t.mt)+'</td>';
   h+='</tr>'});
  return h+'</table>';
@@ -3216,7 +3294,7 @@ function tblCultGeneral(data,wd,title){
 function pageMachine(d,type,wd,pb){
  var m=d.m,h='<div style="'+(pb?'page-break-before:always;':'')+'margin-top:14px"><h2 style="font-size:16px;margin:0 0 6px;color:#c01c28;border-bottom:2px solid #ef6c00;padding-bottom:3px">Relatório individual — '+esc(m.code)+' — '+esc(m.name)+'</h2>';
  if(type!=='manut'){
-  h+='<div style="font-size:12px;margin-bottom:6px">Produzido: <b>'+num(d.q)+' '+esc(m.unit)+'</b> • Meta: '+wd+' dias úteis × '+num(d.daily)+' = <b>'+num(d.goal)+'</b> • Meta mensal: <b>'+num(d.monthlyGoal)+'</b> • Atingido: <b>'+num(d.pc)+'%</b> • Operação: '+mins(d.op)+'</div>';
+  h+='<div style="font-size:12px;margin-bottom:6px">Produzido: <b>'+num(d.q)+' '+esc(m.unit)+'</b> • Meta diária ajustada: <b>'+num(d.daily)+'</b> • Meta do período: <b>'+num(d.goal)+'</b> (base '+num(d.baseDaily)+' × '+wd+' d.u. + extra '+num(d.overtimeGoal)+' − manutenção '+num(d.maintenanceGoal)+') • Meta mensal: <b>'+num(d.monthlyGoal)+'</b> • Atingido: <b>'+num(d.pc)+'%</b> • Horas extras: <b>'+num((d.overtimeMinutes||0)/60)+' h</b> • Operação: '+mins(d.op)+'</div>';
   if(d.cs.length){h+='<h3 style="font-size:13px;margin:8px 0 4px">Por cultivar</h3><table style="border-collapse:collapse;width:100%"><tr><th '+TH+'>Cultivar</th><th '+TH+'>Produzido</th><th '+TH+'>Meta diária</th><th '+TH+'>Meta ('+wd+' d.u.)</th><th '+TH+'>Meta mensal</th><th '+TH+'>% meta</th><th '+TH+'>Operação</th></tr>';
    d.cs.forEach(function(c){h+='<tr><td '+TD+'>'+esc(c.name)+'</td><td '+TD+'>'+num(c.q)+' '+esc(m.unit)+'</td><td '+TD+'>'+(c.dg>0?num(c.dg):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.goal):'—')+'</td><td '+TD+'>'+(c.monthlyGoal>0?num(c.monthlyGoal):'—')+'</td><td '+TD+'>'+(c.goal>0?num(c.pc)+'%':'—')+'</td><td '+TD+'>'+mins(c.op)+'</td></tr>'});
    h+='<tr><td '+TB+'>Total '+esc(m.code)+'</td><td '+TB+'>'+num(d.q)+' '+esc(m.unit)+'</td><td '+TB+'>'+num(d.daily)+' (média)</td><td '+TB+'>'+num(d.goal)+'</td><td '+TB+'>'+num(d.monthlyGoal)+'</td><td '+TB+'>'+num(d.pc)+'%</td><td '+TB+'>'+mins(d.op)+'</td></tr></table>';}
